@@ -23,6 +23,7 @@ s = re.sub(r'<link[^>]*rel="manifest"[^>]*>', '', s)
 head = ('<script>(function(){var b=document.createElement("base");b.href=location.href.replace(/[?#].*$/,"").replace(/[^/]*$/,"");document.head.insertBefore(b,document.head.firstChild);if(location.pathname!=="/")history.replaceState(null,"","/"+location.search);window.__PJ_PORTAL=true;})();</script>'
         '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>'
         '<script>document.addEventListener("DOMContentLoaded",function(){window.CrazyGames&&window.CrazyGames.SDK&&window.CrazyGames.SDK.init().catch(function(){});});</script>')
+head += '<style>html,body{background:#0b1a2e url(./isle-bg.webp) center/cover no-repeat fixed !important}</style>'
 s = s.replace('<head>', '<head>' + head, 1)
 # Asset paths must work from any folder the portal serves the game from.
 s = s.replace('src="/', 'src="./').replace('href="/', 'href="./').replace('"/assets/', '"./assets/')
