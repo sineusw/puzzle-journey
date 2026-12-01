@@ -349,3 +349,5 @@ auth/db: OFF by default — sign-in, @/lib/db or migrations ONLY on an accounts 
 never:   build an app for a greeting/number/question; invent imagine_* calls;
          ask the user to run commands; delete or abandon /workspace/startup.sh
 ```
+
+- 2026-12-01: Leaderboards: iPhone = Game Center (bj.score.best, bj.iq.best; plugin mobile/plugins/game-center; created by store/gc_setup.py via the "Game Center setup" workflow) plus the existing server boards on web and app. iOS builds now use Apple cloud signing (distribution-certificate limit was reached). TestFlight only; Winsor approves before App Store.
