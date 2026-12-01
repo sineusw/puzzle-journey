@@ -4345,7 +4345,7 @@ html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text
 @media (prefers-reduced-motion: reduce) { .pj-oom-vine, .pj-oom-leaf { animation: none; } }
 
 /* ------------------------------------- comeback hooks: spin, race, piggy */
-.pj-hooks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin: 10px 0 2px; }
+.pj-hooks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; margin: 10px 0 2px; }
 .pj-hook { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px 7px; border-radius: 18px; color: #fff;
   border: 3px solid rgb(0 0 0 / 0.22); box-shadow: 0 5px 0 rgb(0 0 0 / 0.3), inset 0 2px 0 rgb(255 255 255 / 0.35); text-shadow: 0 2px 0 rgb(0 0 0 / 0.25); transition: transform 90ms; }
 .pj-hook:active { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / 0.3); }
@@ -4500,3 +4500,22 @@ html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text
   .pj-modecard small, .pj-lobby-chips { display: none; }
   .pj-chest { margin-top: 4px; }
 }
+
+/* ---- Island Album */
+.pj-hook.is-album { background: linear-gradient(180deg, #ffd36a, #e08a1c); }
+.pj-winhook.is-album.is-new { box-shadow: 0 0 0 2px #ffd45a, 0 0 18px rgb(255 212 90 / 0.55); }
+.pj-album-tabs { display: flex; justify-content: center; gap: 8px; margin: 2px 0 10px; }
+.pj-album-tab { position: relative; width: 50px; height: 50px; border-radius: 14px; font-size: 26px; background: rgb(255 255 255 / 0.1); border: 2px solid rgb(255 255 255 / 0.15); }
+.pj-album-tab.is-on { background: linear-gradient(180deg, #ffd36a, #e08a1c); border-color: #fff3c4; }
+.pj-album-tab i { position: absolute; top: -6px; right: -6px; background: #2fbf71; color: #fff; border-radius: 99px; font-size: 11px; font-style: normal; padding: 1px 5px; }
+.pj-album-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 6px; font-size: 1.05rem; }
+.pj-album-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.pj-album-card { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 14px; background: rgb(0 0 0 / 0.22); border: 2px dashed rgb(255 255 255 / 0.18); }
+.pj-album-card > span { font-size: 32px; opacity: 0.45; }
+.pj-album-card > small { font-size: 0.72rem; opacity: 0.7; }
+.pj-album-card.is-got { background: linear-gradient(180deg, #fff6dc, #ffe1a1); color: #5a3410; border: 2px solid #ffd45a; }
+.pj-album-card.is-got > span { opacity: 1; }
+.pj-album-card.is-got > small { opacity: 1; font-weight: 700; }
+.pj-album-card > i { position: absolute; top: 3px; right: 6px; font-size: 0.68rem; font-style: normal; opacity: 0.75; }
+.pj-album-note { font-size: 0.8rem; opacity: 0.8; text-align: center; margin: 0 0 8px; }
+.pj-album-prize { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-top: 8px; border-radius: 12px; background: rgb(255 255 255 / 0.07); font-size: 0.85rem; }

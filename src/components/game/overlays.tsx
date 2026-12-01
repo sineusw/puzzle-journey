@@ -38,7 +38,7 @@ import { formatInt } from "@/lib/utils";
 import { GameIcon, type IconName } from "./icons";
 import * as audio from "@/lib/game/audio";
 import { cheer } from "@/lib/game/voice";
-import { PiggySheet, RaceSheet, WinHooks } from "./hooks-ui";
+import { AlbumSheet, PiggySheet, RaceSheet, WinHooks } from "./hooks-ui";
 import { iqLabel } from "@/lib/game/stats";
 import { OverlayFace, SpecialFace } from "./tile-art";
 import { ShapeGallery, SPECIAL_WORDS, SpecialDemo } from "./explainers";
@@ -295,6 +295,7 @@ export function Overlays() {
           {panel === "spin" ? <SpinSheet /> : null}
           {panel === "race" ? <RaceSheet /> : null}
           {panel === "piggy" ? <PiggySheet /> : null}
+          {panel === "album" ? <AlbumSheet /> : null}
           {panel === "coins" || panel === "gems" ? <CurrencySheet first={panel} /> : null}
           {panel === "level" ? <LevelSheet /> : null}
           {panel === "reset" ? <ResetSheet /> : null}
