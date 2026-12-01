@@ -132,6 +132,8 @@ export type Live = {
   piggy: number;
   /** Weekly island race: this week's wins and last week's result waiting to be claimed. */
   race: { week: string; wins: number; seed: number; reward: { week: string; rank: number } | null };
+  /** Island Album: stickers collected (count per sticker), pages whose prize was claimed, duplicates in a row, and the last win's drops. */
+  album: Album;
 };
 
 export function dayKey(d = new Date()): string {
@@ -160,6 +162,7 @@ export function emptyLive(): Live {
     earned: { spins: 0, wins: 0 },
     piggy: 0,
     race: { week: weekKey(), wins: 0, seed: Math.floor(Math.random() * 1e9), reward: null },
+    album: { got: {}, claimed: [], dup: 0, last: [], book: false },
   };
 }
 
@@ -179,6 +182,7 @@ export function normalizeLive(raw: Partial<Live> | undefined, now = new Date()):
     earned: { ...base.earned, ...raw?.earned },
     piggy: Math.max(0, Math.min(PIGGY_CAP, Number(raw?.piggy) || 0)),
     race: { ...base.race, ...raw?.race },
+    album: { ...base.album, ...raw?.album, got: { ...raw?.album?.got }, claimed: [...(raw?.album?.claimed ?? [])], last: [...(raw?.album?.last ?? [])] },
   };
   if (l.race.week !== weekKey(now)) {
     // Race week over: lock in the final place so its prize can be claimed.
@@ -400,4 +404,67 @@ export function raceStandings(race: Live["race"], now = new Date()): Racer[] {
 
 export function raceRank(race: Live["race"], now = new Date()): number {
   return raceStandings(race, now).findIndex((x) => x.me) + 1;
+}
+
+/* ------------------------------------------------------- island album */
+
+export type Album = { got: Record<string, number>; claimed: number[]; dup: number; last: AlbumDrop[]; book: boolean };
+export type AlbumDrop = { id: string; isNew: boolean; page: number; coins: number };
+export type AlbumPage = { name: string; stickers: Array<{ id: string; name: string }> };
+
+/** Four pages of nine stickers. Every level won drops one (two for a 3-star win). */
+export const ALBUM: AlbumPage[] = [
+  { name: "Sunny Beach", stickers: [["🏖️", "Beach Day"], ["🐚", "Seashell"], ["🦀", "Crab"], ["🌴", "Palm Tree"], ["🥥", "Coconut"], ["🏄", "Surfer"], ["⛱️", "Umbrella"], ["🍹", "Island Drink"], ["🌅", "Sunset"]] },
+  { name: "Wild Jungle", stickers: [["🐒", "Monkey"], ["🦜", "Parrot"], ["🐍", "Snake"], ["🍌", "Banana"], ["🦋", "Butterfly"], ["🐸", "Tree Frog"], ["🌺", "Hibiscus"], ["🐆", "Jaguar"], ["🦥", "Sloth"]] },
+  { name: "Coral Reef", stickers: [["🐠", "Clownfish"], ["🐙", "Octopus"], ["🐢", "Sea Turtle"], ["🐬", "Dolphin"], ["🦈", "Shark"], ["🪸", "Coral"], ["🐡", "Pufferfish"], ["🦑", "Squid"], ["🐋", "Whale"]] },
+  { name: "Volcano Peak", stickers: [["🌋", "Volcano"], ["🔥", "Lava"], ["🗿", "Stone Head"], ["💎", "Gem"], ["🗺️", "Treasure Map"], ["🧭", "Compass"], ["⚱️", "Old Urn"], ["🏴‍☠️", "Pirate Flag"], ["👑", "Lost Crown"]] },
+].map((p) => ({ name: p.name, stickers: p.stickers.map(([id, name]) => ({ id: id!, name: name! })) }));
+
+export const ALBUM_PAGE_PRIZE: Grant = { coins: 500, gems: 20 };
+export const ALBUM_BOOK_PRIZE: Grant = { coins: 2000, gems: 100 };
+export const ALBUM_DUP_COINS = 10;
+export const ALBUM_DONE_COINS = 25;
+
+export function albumHave(a: Album, page: number): number {
+  return ALBUM[page]!.stickers.filter((s) => a.got[s.id]).length;
+}
+export function albumCount(a: Album): number {
+  return ALBUM.reduce((n, _, i) => n + albumHave(a, i), 0);
+}
+export const ALBUM_TOTAL = ALBUM.reduce((n, p) => n + p.stickers.length, 0);
+export function albumReady(a: Album): boolean {
+  return ALBUM.some((p, i) => albumHave(a, i) >= p.stickers.length && !a.claimed.includes(i));
+}
+export function stickerName(id: string): string {
+  for (const p of ALBUM) for (const s of p.stickers) if (s.id === id) return s.name;
+  return id;
+}
+
+/**
+ * Drop `count` stickers from the first page that isn't full. Duplicates pay ALBUM_DUP_COINS and
+ * never come more than twice in a row; once the whole album is full every drop pays ALBUM_DONE_COINS.
+ */
+export function albumDrop(a: Album, count: number, rnd = Math.random): { album: Album; coins: number } {
+  const got = { ...a.got };
+  let dup = a.dup;
+  let coins = 0;
+  const last: AlbumDrop[] = [];
+  for (let k = 0; k < count; k++) {
+    const page = ALBUM.findIndex((p) => p.stickers.some((s) => !got[s.id]));
+    if (page < 0) {
+      coins += ALBUM_DONE_COINS;
+      last.push({ id: "", isNew: false, page: -1, coins: ALBUM_DONE_COINS });
+      continue;
+    }
+    const all = ALBUM[page]!.stickers;
+    const pool = dup >= 2 ? all.filter((s) => !got[s.id]) : all;
+    const pickS = pool[Math.floor(rnd() * pool.length)] ?? pool[0]!;
+    const isNew = !got[pickS.id];
+    got[pickS.id] = (got[pickS.id] ?? 0) + 1;
+    dup = isNew ? 0 : dup + 1;
+    const c = isNew ? 0 : ALBUM_DUP_COINS;
+    coins += c;
+    last.push({ id: pickS.id, isNew, page, coins: c });
+  }
+  return { album: { ...a, got, dup, last }, coins };
 }

@@ -33,12 +33,21 @@ EVERY DAY THERE'S MORE
 
 No account needed. Play offline any time.'''
 META=dict(description=DESC,keywords='block,puzzle,blocks,blast,tetris,brain,combo,classic,casual,relaxing,offline,island,adventure',promotionalText="Drop, clear and combo your way across tropical islands. Spin daily for free coins and gems!",supportUrl=SITE+'/support',marketingUrl=SITE)
+VER=os.environ.get('VER','1.1')
+WN="New: the Island Album! Every level you win drops a sticker (2 for a 3-star win). Fill a page to win coins and gems, and complete the whole album for a big bonus."
+EDIT=('PREPARE_FOR_SUBMISSION','DEVELOPER_REJECTED','REJECTED','METADATA_REJECTED')
+def ensure_version():
+    vs=g(f'/v1/apps/{APP}/appStoreVersions?limit=10')['data']
+    if any(x['attributes']['appStoreState'] in EDIT for x in vs):return
+    r=api('POST','/v1/appStoreVersions',json={'data':{'type':'appStoreVersions','attributes':{'platform':'IOS','versionString':VER},'relationships':{'app':{'data':{'type':'apps','id':APP}}}}});print('new version',VER,r.status_code,r.text[:300])
 def metadata():
+    ensure_version()
+    live=any(x['attributes']['appStoreState']=='READY_FOR_SALE' for x in g(f'/v1/apps/{APP}/appStoreVersions?limit=10')['data'])
     v=[x for x in g(f'/v1/apps/{APP}/appStoreVersions?limit=10')['data'] if x['attributes']['appStoreState'] in('PREPARE_FOR_SUBMISSION','DEVELOPER_REJECTED','REJECTED','METADATA_REJECTED')][0];vid=v['id']
     api('PATCH',f'/v1/apps/{APP}',json={'data':{'type':'apps','id':APP,'attributes':{'contentRightsDeclaration':'DOES_NOT_USE_THIRD_PARTY_CONTENT'}}})
     loc=g(f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations')['data'][0]
-    r=api('PATCH',f"/v1/appStoreVersionLocalizations/{loc['id']}",json={'data':{'type':'appStoreVersionLocalizations','id':loc['id'],'attributes':META}});print('version loc',r.status_code)
-    info=[i for i in g(f'/v1/apps/{APP}/appInfos')['data'] if i['attributes']['state']!='READY_FOR_DISTRIBUTION'][0];iid=info['id']
+    r=api('PATCH',f"/v1/appStoreVersionLocalizations/{loc['id']}",json={'data':{'type':'appStoreVersionLocalizations','id':loc['id'],'attributes':dict(META,**({'whatsNew':WN} if live else {}))}});print('version loc',r.status_code)
+    _ai=g(f'/v1/apps/{APP}/appInfos')['data'];info=([i for i in _ai if i['attributes']['state']!='READY_FOR_DISTRIBUTION'] or _ai)[0];iid=info['id']
     il=g(f'/v1/appInfos/{iid}/appInfoLocalizations')['data'][0]
     r=api('PATCH',f"/v1/appInfoLocalizations/{il['id']}",json={'data':{'type':'appInfoLocalizations','id':il['id'],'attributes':{'subtitle':'Block Puzzle Island Adventure','privacyPolicyUrl':SITE+'/privacy'}}});print('info loc',r.status_code)
     r=api('PATCH',f'/v1/appInfos/{iid}',json={'data':{'type':'appInfos','id':iid,'relationships':{'primaryCategory':{'data':{'type':'appCategories','id':'GAMES'}},'primarySubcategoryOne':{'data':{'type':'appCategories','id':'GAMES_PUZZLE'}},'primarySubcategoryTwo':{'data':{'type':'appCategories','id':'GAMES_CASUAL'}}}}});print('category',r.status_code)
