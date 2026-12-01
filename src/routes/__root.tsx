@@ -2,7 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { useEffect } from "react";
-import { isNative, patchFetchForNative } from "@/lib/game/native";
+import { isNative, isPortal, patchFetchForNative } from "@/lib/game/native";
 import { inject } from "@vercel/analytics";
 import appCss from "../styles.css?url";
 
@@ -11,7 +11,7 @@ function H5Ads() {
   useEffect(() => {
     patchFetchForNative();
     // Web ads and analytics are for the website only; the iPhone app has neither in v1.
-    if (isNative()) return;
+    if (isNative() || isPortal()) return;
     inject({ mode: import.meta.env.PROD ? "production" : "development" });
     const client = import.meta.env.VITE_ADSENSE_CLIENT as string | undefined;
     if (!client || document.getElementById("h5ads")) return;

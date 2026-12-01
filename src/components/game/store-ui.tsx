@@ -24,6 +24,7 @@ import {
 } from "@/lib/game/liveops";
 import { useHouseAd } from "@/lib/game/ads";
 import { useGame } from "@/lib/game/store";
+import { isPortal } from "@/lib/game/native";
 import { formatInt } from "@/lib/utils";
 import { BlockFace } from "./block";
 
@@ -102,6 +103,7 @@ export function PriceButtons({
   disabled?: boolean;
   compact?: boolean;
 }) {
+  if (isPortal()) money = undefined;
   const balance = useGame((s) => (coins ? s.profile.coins : s.profile.gems));
   const short = (coins ?? gems ?? 0) > balance;
   return (
@@ -177,7 +179,7 @@ export function ShopSheet() {
         </span>
       </button>
       {sections.map((sec) => {
-        const items = SHOP.filter((i) => i.section === sec && !(i.once && bought.includes(i.id)));
+        const items = SHOP.filter((i) => i.section === sec && !(i.once && bought.includes(i.id)) && (!isPortal() || i.coins || i.gems));
         if (!items.length) return null;
         return (
           <section key={sec} className="pj-shop-sec">
@@ -188,7 +190,7 @@ export function ShopSheet() {
           </section>
         );
       })}
-      <p className="pj-fine">Real-money purchases are processed securely by Stripe.</p>
+      {isPortal() ? null : <p className="pj-fine">Real-money purchases are processed securely by Stripe.</p>}
     </ShopSheetFrame>
   );
 }
@@ -310,7 +312,7 @@ export function SkinsScreen() {
                     <img src="/icons/coin.webp" alt="" />
                     {formatInt(s.coins)}
                   </span>
-                  <span className="is-usd">{usd(s.usd)}</span>
+                  {isPortal() ? null : <span className="is-usd">{usd(s.usd)}</span>}
                 </span>
               )}
             </button>
@@ -722,7 +724,7 @@ export function ContinueOptions() {
             <small>You have {passes} · Clears 3 rows + easier blocks</small>
           </span>
         </button>
-      ) : (
+      ) : isPortal() ? null : (
         <button type="button" className="pj-cont-btn is-pass" onClick={() => void buyMoney("pass5")}>
           <span className="pj-cont-ico">
             <img src="/icons/refresh.webp" alt="" />
@@ -793,9 +795,9 @@ export function HouseAd() {
             <span key={i} style={{ animationDelay: `${i * 0.12}s` }} />
           ))}
         </div>
-        <a className="pj-btn pj-btn-primary mt-4" href="https://99-percent-impossible.vercel.app" target="_blank" rel="noreferrer">
+        {isPortal() ? null : <a className="pj-btn pj-btn-primary mt-4" href="https://99-percent-impossible.vercel.app" target="_blank" rel="noreferrer">
           Play free
-        </a>
+        </a>}
       </div>
       <div className="pj-housead-bar">
         <span style={{ width: `${((HOUSE_SECONDS - left) / HOUSE_SECONDS) * 100}%` }} />

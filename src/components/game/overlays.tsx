@@ -1,5 +1,5 @@
 import { CurrencySheet, LevelSheet, ResetSheet } from "./hud-sheets";
-import { isNative } from "@/lib/game/native";
+import { isNative, isPortal } from "@/lib/game/native";
 import { LobbyScreen, ChestBar, shareRun, shareDaily } from "./lobby";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PowerId } from "@/lib/game/content";
@@ -395,9 +395,11 @@ function SettingsSheet() {
           Restore purchases
         </button>
       ) : null}
-      <a className="pj-btn pj-btn-ghost w-full text-center" href="https://puzzle-journey-ruby.vercel.app/privacy" target="_blank" rel="noreferrer">
-        Privacy policy
-      </a>
+      {isPortal() ? null : (
+        <a className="pj-btn pj-btn-ghost w-full text-center" href="https://puzzle-journey-ruby.vercel.app/privacy" target="_blank" rel="noreferrer">
+          Privacy policy
+        </a>
+      )}
       <button
         type="button"
         className="pj-btn pj-btn-ghost w-full text-danger"

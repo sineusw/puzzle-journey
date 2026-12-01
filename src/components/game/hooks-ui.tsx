@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useGame } from "@/lib/game/store";
+import { isPortal } from "@/lib/game/native";
 import {
   ALBUM,
   ALBUM_BOOK_PRIZE,
@@ -78,6 +79,7 @@ export function HooksRow() {
         <b>Album</b>
         <small>{albumReady(live.album) ? "Prize!" : `${albumCount(live.album)}/${ALBUM_TOTAL}`}</small>
       </button>
+      {isPortal() ? null : (
       <button type="button" className={`pj-hook is-piggy${live.piggy >= PIGGY_MIN ? " is-hot" : ""}`} onClick={() => setPanel("piggy")}>
         <span className="pj-hook-ico">🐷</span>
         <b>Piggy</b>
@@ -87,6 +89,7 @@ export function HooksRow() {
           </span>
         </small>
       </button>
+      )}
     </div>
   );
 }

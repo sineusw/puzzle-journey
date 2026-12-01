@@ -1,6 +1,6 @@
 import { SHOP } from "@/lib/game/liveops";
 import { xpForLevel } from "@/lib/game/content";
-import { isNative } from "@/lib/game/native";
+import { isNative, isPortal } from "@/lib/game/native";
 import { useGame } from "@/lib/game/store";
 import { ItemCard, ShopSheetFrame, Wallet } from "./store-ui";
 
@@ -12,15 +12,15 @@ export function CurrencySheet({ first }: { first: "coins" | "gems" }) {
       {order.map((sec) => (
         <section key={sec} className="pj-shop-sec">
           <h3>{sec === "coins" ? "🪙 Coin packs" : "💎 Gem packs"}</h3>
-          <p className="pj-cur-help">{sec === "coins" ? "Pay with gems or real money." : "Pay with Jungle Coins or real money."}</p>
+          <p className="pj-cur-help">{isPortal() ? (sec === "coins" ? "Pay with gems." : "Pay with Jungle Coins.") : sec === "coins" ? "Pay with gems or real money." : "Pay with Jungle Coins or real money."}</p>
           <div className="pj-item-grid">
-            {SHOP.filter((i) => i.section === sec).map((item) => (
+            {SHOP.filter((i) => i.section === sec && (!isPortal() || i.coins || i.gems)).map((item) => (
               <ItemCard key={item.id} item={item} />
             ))}
           </div>
         </section>
       ))}
-      <p className="pj-fine">{isNative() ? "Purchases are handled by Apple." : "Real-money purchases are processed securely by Stripe."}</p>
+      {isPortal() ? null : <p className="pj-fine">{isNative() ? "Purchases are handled by Apple." : "Real-money purchases are processed securely by Stripe."}</p>}
     </ShopSheetFrame>
   );
 }

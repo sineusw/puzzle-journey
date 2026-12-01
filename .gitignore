@@ -7,3 +7,5 @@ __pycache__/
 
 # Vercel build output
 .vercel
+portal/
+*-portal.zip

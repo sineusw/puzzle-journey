@@ -17,6 +17,11 @@ function cap(): Cap | null {
   return ((window as unknown as { Capacitor?: Cap }).Capacitor ?? null) as Cap | null;
 }
 
+/** Game-portal build (CrazyGames etc.): no real-money purchases, no outside links or ads. */
+export function isPortal(): boolean {
+  return typeof window !== "undefined" && (window as unknown as { __PJ_PORTAL?: boolean }).__PJ_PORTAL === true;
+}
+
 export function isNative(): boolean {
   return Boolean(cap()?.isNativePlatform?.());
 }

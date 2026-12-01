@@ -48,7 +48,7 @@ import {
   saveProfile,
   type Profile,
 } from "./save";
-import { askForReminders, clearReminders, isNative, nativeBuy, nativeRestore, scheduleReminders, type Reminder } from "./native";
+import { askForReminders, clearReminders, isNative, isPortal, nativeBuy, nativeRestore, scheduleReminders, type Reminder } from "./native";
 import * as audio from "./audio";
 import { primeVoice, setVoiceEnabled, warmVoices } from "./voice";
 import { addRun, awardsFor, emptyRun, percentileOf, puzzleIq, type Award, type RunStats } from "./stats.ts";
@@ -1193,7 +1193,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
 
   buyMoney: async (sku) => {
-    if (!moneyPrice(sku)) return;
+    if (!moneyPrice(sku) || isPortal()) return;
     audio.sfxUi();
     get().persist();
     if (isNative()) {
