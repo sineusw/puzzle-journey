@@ -122,7 +122,7 @@ jobs:
       - name: Version, build number, signing
         run: |
           P=mobile/ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.0" $P
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.1" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.1" $P
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}" $P
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" $P
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $P 2>/dev/null || true

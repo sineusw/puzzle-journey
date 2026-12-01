@@ -80,6 +80,11 @@ import {
   moneyPrice,
   normalizeLive,
   type Grant,
+  ALBUM,
+  ALBUM_BOOK_PRIZE,
+  ALBUM_PAGE_PRIZE,
+  albumDrop,
+  albumHave,
 } from "./liveops.ts";
 import { showRewardedVideo } from "./ads.ts";
 import { startCheckout } from "./payments.ts";
@@ -103,6 +108,7 @@ export type Tab = "lobby" | "home" | "adventure" | "challenges" | "ranks" | "ski
 export type Panel =
   | null
   | "race"
+  | "album"
   | "piggy"
   | "shop"
   | "quests"
@@ -276,6 +282,7 @@ type GameStore = {
   spinWheel: (how: "free" | "video" | "earned") => Promise<number | null>;
   /** Collect last week's island race prize. */
   claimRace: () => void;
+  claimAlbumPage: (page: number) => void;
   /** Break the piggy bank open (a purchase). */
   breakPiggy: () => void;
   /** Free coins for watching a video. */
@@ -776,6 +783,9 @@ export const useGame = create<GameStore>((set, get) => ({
           race: { ...l.race, wins: l.race.wins + 1 },
         },
       };
+      // Island Album: one sticker per win, two for 3 stars. Duplicates turn into coins.
+      const drop = albumDrop(l.album, stars >= 3 ? 2 : 1);
+      nextProfile = { ...nextProfile, coins: nextProfile.coins + drop.coins, live: { ...nextProfile.live, album: drop.album } };
     }
     const fx: BoardFx = {
       id: fxSeq++,
@@ -1275,6 +1285,22 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ profile: p, toast: `Day ${live.calendar.claimed + 1}: ${grantText(g)}` });
     persistSoon(get);
     window.setTimeout(() => set({ toast: null }), 1800);
+  },
+
+  claimAlbumPage: (page) => {
+    const { profile } = get();
+    const live = normalizeLive(profile.live);
+    const def = ALBUM[page];
+    if (!def || albumHave(live.album, page) < def.stickers.length || live.album.claimed.includes(page)) return;
+    const claimed = [...live.album.claimed, page];
+    const book = !live.album.book && claimed.length >= ALBUM.length;
+    let p = applyGrant({ ...profile, live: { ...live, album: { ...live.album, claimed, book: live.album.book || book } } }, ALBUM_PAGE_PRIZE);
+    if (book) p = applyGrant(p, ALBUM_BOOK_PRIZE);
+    audio.feelCoins(8);
+    audio.feelMilestone();
+    set({ profile: p, toast: book ? `Album complete! ${grantText(ALBUM_BOOK_PRIZE)}` : `${def.name} page: ${grantText(ALBUM_PAGE_PRIZE)}` });
+    persistSoon(get);
+    window.setTimeout(() => set({ toast: null }), 2200);
   },
 
   claimEventTier: (index) => {

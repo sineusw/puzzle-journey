@@ -5,6 +5,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useGame } from "@/lib/game/store";
 import {
+  ALBUM,
+  ALBUM_BOOK_PRIZE,
+  ALBUM_PAGE_PRIZE,
+  ALBUM_TOTAL,
+  albumCount,
+  albumHave,
+  albumReady,
+  stickerName,
   normalizeLive,
   PIGGY_CAP,
   PIGGY_MIN,
@@ -63,6 +71,12 @@ export function HooksRow() {
         <span className="pj-hook-ico">🏁</span>
         <b>Race</b>
         <small>{live.race.reward ? "Prize!" : `#${rank} · ${timeLeft(weekEnd(live.race.week), now)}`}</small>
+      </button>
+      <button type="button" className={`pj-hook is-album${albumReady(live.album) ? " is-hot" : ""}`} onClick={() => setPanel("album")}>
+        {albumReady(live.album) ? <span className="pj-hook-badge">!</span> : null}
+        <span className="pj-hook-ico">📒</span>
+        <b>Album</b>
+        <small>{albumReady(live.album) ? "Prize!" : `${albumCount(live.album)}/${ALBUM_TOTAL}`}</small>
       </button>
       <button type="button" className={`pj-hook is-piggy${live.piggy >= PIGGY_MIN ? " is-hot" : ""}`} onClick={() => setPanel("piggy")}>
         <span className="pj-hook-ico">🐷</span>
@@ -163,6 +177,18 @@ export function WinHooks() {
   const rank = rows.findIndex((r) => r.me) + 1;
   return (
     <div className="pj-winhooks">
+      {live.album.last.filter((d) => d.id).map((d, i) => (
+        <button key={`al${i}`} type="button" className={`pj-winhook is-album${d.isNew ? " is-new" : ""}`} onClick={() => setPanel("album")}>
+          <span className="pj-winhook-ico">{d.id}</span>
+          <span className="pj-winhook-txt">
+            <b>{d.isNew ? `New sticker: ${stickerName(d.id)}!` : `${stickerName(d.id)} again · +${d.coins} coins`}</b>
+            <small>
+              📒 {ALBUM[d.page]!.name} {albumHave(live.album, d.page)}/{ALBUM[d.page]!.stickers.length}
+              {albumHave(live.album, d.page) >= ALBUM[d.page]!.stickers.length && !live.album.claimed.includes(d.page) ? " · page done, claim it!" : ""}
+            </small>
+          </span>
+        </button>
+      ))}
       {live.earned.spins > 0 ? (
         <button type="button" className="pj-winhook is-spin" onClick={() => setPanel("spin")}>
           <span className="pj-winhook-ico">🎡</span>
@@ -197,5 +223,71 @@ export function WinHooks() {
         <span className="pj-winhook-rank">{rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : `#${rank}`}</span>
       </button>
     </div>
+  );
+}
+
+/** Island Album: collect stickers by winning, claim a prize for every full page. */
+export function AlbumSheet() {
+  const live = useLive();
+  const claim = useGame((s) => s.claimAlbumPage);
+  const a = live.album;
+  const firstOpen = ALBUM.findIndex((p, i) => albumHave(a, i) >= p.stickers.length && !a.claimed.includes(i));
+  const firstGoing = ALBUM.findIndex((p, i) => albumHave(a, i) < p.stickers.length);
+  const [page, setPage] = useState(firstOpen >= 0 ? firstOpen : Math.max(0, firstGoing));
+  const def = ALBUM[page]!;
+  const have = albumHave(a, page);
+  const full = have >= def.stickers.length;
+  const claimed = a.claimed.includes(page);
+  const reached = page === 0 || albumHave(a, page - 1) >= ALBUM[page - 1]!.stickers.length;
+  return (
+    <ShopSheetFrame title="📒 Island Album" sub="Win levels to collect stickers: 1 per win, 2 for a 3-star win. Duplicates give coins.">
+      <div className="pj-album-tabs">
+        {ALBUM.map((p, i) => (
+          <button key={p.name} type="button" className={`pj-album-tab${i === page ? " is-on" : ""}`} onClick={() => setPage(i)} aria-label={p.name}>
+            {p.stickers[0]!.id}
+            {albumHave(a, i) >= p.stickers.length ? <i>✓</i> : null}
+          </button>
+        ))}
+      </div>
+      <div className="pj-album-head">
+        <b>{def.name}</b> <span>{have}/{def.stickers.length}</span>
+      </div>
+      <div className="pj-album-grid">
+        {def.stickers.map((st) => {
+          const n = a.got[st.id] ?? 0;
+          return (
+            <div key={st.id} className={`pj-album-card${n ? " is-got" : ""}`}>
+              <span>{n ? st.id : "❔"}</span>
+              <small>{n ? st.name : "???"}</small>
+              {n > 1 ? <i>×{n}</i> : null}
+            </div>
+          );
+        })}
+      </div>
+      {!reached && have === 0 ? <p className="pj-album-note">Stickers for this page start dropping after you fill the page before it.</p> : null}
+      {full && !claimed ? (
+        <button
+          type="button"
+          className="pj-btn pj-btn-primary w-full"
+          onClick={(e) => {
+            celebrateClaim(e);
+            claim(page);
+          }}
+        >
+          Claim page prize
+        </button>
+      ) : null}
+      <div className="pj-album-prize">
+        <span>{claimed ? "✓ Page prize claimed" : "Page prize"}</span>
+        <RewardChips grant={ALBUM_PAGE_PRIZE} small />
+      </div>
+      <div className="pj-album-prize">
+        <span>
+          Whole album {albumCount(a)}/{ALBUM_TOTAL}
+          {a.book ? " ✓" : ""}
+        </span>
+        <RewardChips grant={ALBUM_BOOK_PRIZE} small />
+      </div>
+    </ShopSheetFrame>
   );
 }
