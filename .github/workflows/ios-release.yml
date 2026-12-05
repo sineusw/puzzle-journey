@@ -121,7 +121,7 @@ jobs:
               sigh(api_key: token, app_identifier: ENV.fetch("BUNDLE_ID"), team_id: ENV.fetch("TEAM_ID"), output_path: ENV.fetch("SIGNING_DIR"), filename: "BlockJourney.mobileprovision", force: true, cert_id: id)
             end
             lane :upload_build do
-              upload_to_app_store(api_key: api_token, ipa: ENV.fetch("IPA_PATH"), skip_metadata: true, skip_screenshots: true, run_precheck_before_submit: false)
+              upload_to_testflight(api_key: api_token, ipa: ENV.fetch("IPA_PATH"), skip_waiting_for_build_processing: true)
             end
           end
           RUBY
