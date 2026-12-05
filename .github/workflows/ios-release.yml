@@ -111,6 +111,13 @@ jobs:
               end
               id = lane_context[SharedValues::CERT_CERTIFICATE_ID].to_s
               File.write(File.join(ENV.fetch("GITHUB_WORKSPACE"), ".ci-cert", "id"), id) unless id.empty?
+              # The app uses Game Center leaderboards; the App ID must carry that capability or the
+              # profile lacks the entitlement and the archive fails.
+              bid = Spaceship::ConnectAPI::BundleId.find(ENV.fetch("BUNDLE_ID")) or UI.user_error!("Bundle ID not found")
+              unless bid.get_capabilities.any? { |c| c.capability_type == "GAME_CENTER" }
+                bid.create_capability(Spaceship::ConnectAPI::BundleIdCapability::Type::GAME_CENTER)
+                UI.important("Enabled Game Center on #{ENV.fetch("BUNDLE_ID")}")
+              end
               sigh(api_key: token, app_identifier: ENV.fetch("BUNDLE_ID"), team_id: ENV.fetch("TEAM_ID"), output_path: ENV.fetch("SIGNING_DIR"), filename: "BlockJourney.mobileprovision", force: true, cert_id: id)
             end
             lane :upload_build do
