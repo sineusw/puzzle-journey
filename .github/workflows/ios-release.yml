@@ -72,6 +72,7 @@ jobs:
         run: |
           mkdir -p fastlane
           cat > fastlane/Fastfile <<'RUBY'
+          require "time"
           default_platform(:ios)
           platform :ios do
             private_lane :api_token do
@@ -90,7 +91,24 @@ jobs:
                   UI.message("Previous certificate #{id} already gone: #{e.message}")
                 end
               end
-              cert(api_key: token, team_id: ENV.fetch("TEAM_ID"), output_path: ENV.fetch("SIGNING_DIR"), keychain_path: ENV.fetch("KEYCHAIN_PATH"), keychain_password: "actions", generate_apple_certs: true)
+              # Apple caps Distribution certificates per team. Several game repos each create one in CI and
+              # keep it alive until their next run, so the cap gets hit ("Could not create another
+              # Distribution certificate"). On that error, revoke distribution certs older than 2 hours
+              # (their CI private keys are gone and any build they signed has long finished processing),
+              # oldest first, then retry once. Revoking never affects apps already on TestFlight/App Store.
+              make_cert = lambda { cert(api_key: token, team_id: ENV.fetch("TEAM_ID"), output_path: ENV.fetch("SIGNING_DIR"), keychain_path: ENV.fetch("KEYCHAIN_PATH"), keychain_password: "actions", generate_apple_certs: true) }
+              begin
+                make_cert.call
+              rescue => e
+                raise unless e.message =~ /another .*certificate|maximum number|limit/i
+                cutoff = Time.now - 2 * 3600
+                old = Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: "DISTRIBUTION,IOS_DISTRIBUTION" })
+                  .select { |c| c.expiration_date && (Time.parse(c.expiration_date.to_s) - 365 * 86400) < cutoff }
+                  .sort_by { |c| Time.parse(c.expiration_date.to_s) }
+                UI.user_error!("Distribution certificate limit reached and none are older than 2h; retry later") if old.empty?
+                old.each { |c| UI.important("Revoking stale distribution certificate #{c.id} (expires #{c.expiration_date})"); c.delete! }
+                make_cert.call
+              end
               id = lane_context[SharedValues::CERT_CERTIFICATE_ID].to_s
               File.write(File.join(ENV.fetch("GITHUB_WORKSPACE"), ".ci-cert", "id"), id) unless id.empty?
               sigh(api_key: token, app_identifier: ENV.fetch("BUNDLE_ID"), team_id: ENV.fetch("TEAM_ID"), output_path: ENV.fetch("SIGNING_DIR"), filename: "BlockJourney.mobileprovision", force: true, cert_id: id)
