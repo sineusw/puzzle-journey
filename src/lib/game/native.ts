@@ -119,3 +119,48 @@ export async function clearReminders(): Promise<void> {
     /* ignore */
   }
 }
+
+/* ------------------------------------------------- Game Center (iPhone only) */
+
+/** App Store Connect leaderboard ids (created by store/gc_setup.py). */
+export const GC_BOARDS = { score: "bj.score.best", iq: "bj.iq.best" } as const;
+let gcOk = false;
+
+function gameCenter() {
+  return isNative() ? cap()?.Plugins?.GameCenter : undefined;
+}
+
+async function gcAuth(): Promise<boolean> {
+  const G = gameCenter();
+  if (!G?.signIn) return false;
+  if (gcOk) return true;
+  try {
+    const r = (await G.signIn()) as { authenticated?: boolean } | undefined;
+    gcOk = Boolean(r?.authenticated);
+  } catch {
+    gcOk = false;
+  }
+  return gcOk;
+}
+
+/** Sends personal bests to Game Center; quietly does nothing on the website. */
+export function gcSubmit(scores: Partial<Record<keyof typeof GC_BOARDS, number>>): void {
+  if (!gameCenter()) return;
+  void gcAuth().then((ok) => {
+    if (!ok) return;
+    for (const [k, v] of Object.entries(scores)) {
+      if (!v || v <= 0) continue;
+      void gameCenter()?.submitScore?.({ leaderboardId: GC_BOARDS[k as keyof typeof GC_BOARDS], score: Math.floor(v) }).catch(() => {});
+    }
+  });
+}
+
+export function gcShow(): void {
+  void gcAuth().then((ok) => {
+    if (ok) void gameCenter()?.showLeaderboard?.({}).catch(() => {});
+  });
+}
+
+export function hasGameCenter(): boolean {
+  return Boolean(gameCenter());
+}
