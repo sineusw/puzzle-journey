@@ -1,0 +1,1 @@
+{"name":"petty-game-center","version":"1.0.0","description":"Minimal Game Center plugin","license":"MIT","main":"index.js","files":["ios/","Package.swift","index.js"],"capacitor":{"ios":{"src":"ios"}},"peerDependencies":{"@capacitor/core":">=7.0.0"}}

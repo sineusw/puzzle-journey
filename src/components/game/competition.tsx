@@ -12,6 +12,7 @@ import { categories, dayKey, rank, weekKey, type Category } from "@/lib/game/sta
 import { dailySet, rollover, weeklySet, type ChallengeDef } from "@/lib/game/challenges";
 import type { BoardRow } from "@/lib/game/ranked-service";
 import { GameIcon } from "./icons";
+import { gcShow, hasGameCenter } from "@/lib/game/native";
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -410,6 +411,12 @@ export function RanksScreen() {
           {crowns ? ` (you hold ${crowns})` : ""}.
         </p>
       </div>
+
+      {hasGameCenter() ? (
+        <button type="button" className="pj-mode-tab is-on mt-2" onClick={gcShow} data-testid="gc-open">
+          🎮 Game Center
+        </button>
+      ) : null}
 
       <VerifiedBoard />
 
