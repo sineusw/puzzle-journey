@@ -169,12 +169,43 @@ export function PiggySheet() {
 }
 
 /** On the win screen: a bonus spin when one was just earned, and where you stand in the race. */
-export function WinHooks() {
+export function WinHooks({ compact = false }: { compact?: boolean }) {
   const live = useLive();
   const setPanel = useGame((s) => s.setPanel);
   const now = useNow();
   const rows = useMemo(() => raceStandings(live.race, now), [live.race, now]);
   const rank = rows.findIndex((r) => r.me) + 1;
+  if (compact) {
+    // Win screen: one clear reward to tap, so everything fits on one screen.
+    const drops = live.album.last.filter((d) => d.id);
+    const d = drops.find((x) => x.isNew) ?? drops[0];
+    const pageDone = d ? albumHave(live.album, d.page) >= ALBUM[d.page]!.stickers.length && !live.album.claimed.includes(d.page) : false;
+    if (live.earned.spins > 0) {
+      return (
+        <button type="button" className="pj-winhook is-spin pj-winhook-one" onClick={() => setPanel("spin")}>
+          <span className="pj-winhook-ico">🎡</span>
+          <span className="pj-winhook-txt">
+            <b>Bonus spin earned!</b>
+            <small>{d?.isNew ? `+ new sticker: ${stickerName(d.id)}` : "Tap to spin the Lucky Wheel"}</small>
+          </span>
+          <span className="pj-winhook-rank">›</span>
+        </button>
+      );
+    }
+    if (d) {
+      return (
+        <button type="button" className={`pj-winhook is-album pj-winhook-one${d.isNew || pageDone ? " is-new" : ""}`} onClick={() => setPanel("album")}>
+          <span className="pj-winhook-ico">{d.id}</span>
+          <span className="pj-winhook-txt">
+            <b>{pageDone ? "Album page done, claim it!" : d.isNew ? `New sticker: ${stickerName(d.id)}!` : `${stickerName(d.id)} again · +${d.coins} coins`}</b>
+            <small>📒 {ALBUM[d.page]!.name} {albumHave(live.album, d.page)}/{ALBUM[d.page]!.stickers.length}</small>
+          </span>
+          <span className="pj-winhook-rank">›</span>
+        </button>
+      );
+    }
+    return null;
+  }
   return (
     <div className="pj-winhooks">
       {live.album.last.filter((d) => d.id).map((d, i) => (

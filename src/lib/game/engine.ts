@@ -119,6 +119,8 @@ export type Match = {
   goal: Goal | null;
   goalProgress: number;
   stonesCleared: number;
+  /** Shape ids of the last tray dealt (used to keep deals varied but predictable). */
+  lastDeal?: string[];
   /** Seed for this game's deals, so any tray can be reproduced and tested. */
   seed?: number;
   /** Trays dealt so far (with `seed`, picks the next deal's random stream). */
@@ -242,13 +244,14 @@ const SHAPES: Shape[] = [
   },
   { id: "l3", cells: [[0, 0], [1, 0], [1, 1]], weight: 11 },
   { id: "l4", cells: [[0, 0], [1, 0], [2, 0], [2, 1]], weight: 8 },
+  // Predictable deals: Z/S and the gap diagonal are kept for old saves but never dealt (weight 0).
   // 4-block Z / S (turned, they also make the upright "N" shapes).
-  { id: "z4", cells: [[0, 0], [0, 1], [1, 1], [1, 2]], weight: 6 },
-  { id: "s4", cells: [[0, 1], [0, 2], [1, 0], [1, 1]], weight: 6 },
+  { id: "z4", cells: [[0, 0], [0, 1], [1, 1], [1, 2]], weight: 0 },
+  { id: "s4", cells: [[0, 1], [0, 2], [1, 0], [1, 1]], weight: 0 },
   { id: "j4", cells: [[0, 1], [1, 1], [2, 0], [2, 1]], weight: 8 },
   { id: "l5", cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], weight: 5 },
   { id: "corner5", cells: [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0]], weight: 5 },
-  { id: "diag2", cells: [[0, 0], [1, 1]], weight: 2 },
+  { id: "diag2", cells: [[0, 0], [1, 1]], weight: 0 },
 ];
 
 const SHAPE_MAP = new Map(SHAPES.map((s) => [s.id, s]));
@@ -259,7 +262,7 @@ export function shapeCells(id: string): CellPos[] {
 }
 
 /** Shapes a Tetris player won't expect: gaps, diagonals, pentominoes. */
-export const UNUSUAL_SHAPES = ["diag2", "corner5", "i5", "o9"] as const;
+export const UNUSUAL_SHAPES = ["corner5", "i5", "o9"] as const;
 
 let seq = 1;
 export function uid(prefix = "p"): string {
@@ -426,9 +429,13 @@ export function bulkyFactor(occupancy: number): number {
   return occupancy < 0.35 ? 0.6 : occupancy < 0.55 ? 0.35 : 0.15;
 }
 
+/** Shapes in the previous tray; they come back less often so every deal feels fresh but familiar. */
+let recentShapes: ReadonlySet<string> = new Set();
+
 function pickShape(rng: () => number, occupancy = 0): Shape {
   const k = bulkyFactor(occupancy);
-  const weightOf = (sh: Shape) => (BULKY.has(sh.id) ? sh.weight * k : sh.weight);
+  const weightOf = (sh: Shape) =>
+    (BULKY.has(sh.id) ? sh.weight * k : sh.weight) * (recentShapes.has(sh.id) ? 0.35 : 1);
   const total = SHAPES.reduce((a, sh) => a + weightOf(sh), 0);
   let roll = rng() * total;
   for (const shape of SHAPES) {
@@ -1222,6 +1229,16 @@ export function setPlayScore(board: Cell[][], pieces: Piece[]): number {
 }
 
 function fillTray(match: Match, rng: () => number, easy: boolean): void {
+  recentShapes = new Set(match.lastDeal ?? []);
+  try {
+    fillTrayInner(match, rng, easy);
+  } finally {
+    recentShapes = new Set();
+  }
+  match.lastDeal = match.tray.filter((p): p is Piece => p !== null).map((p) => p.shape);
+}
+
+function fillTrayInner(match: Match, rng: () => number, easy: boolean): void {
   const f = match.features;
   const occ = occupancy(match.board);
   const make = (shape?: string) => makePiece(rng, shape, f, occ);
