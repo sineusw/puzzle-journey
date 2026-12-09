@@ -1,6 +1,6 @@
 import { CurrencySheet, LevelSheet, ResetSheet } from "./hud-sheets";
 import { isNative } from "@/lib/game/native";
-import { LobbyScreen, ChestBar, shareRun, shareDaily } from "./lobby";
+import { LobbyScreen, shareRun, shareDaily } from "./lobby";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PowerId } from "@/lib/game/content";
 import {
@@ -804,46 +804,41 @@ function WonSheet() {
           ))}
         </div>
         <h2 className="pj-result-title mt-1 font-display text-cream">{title}</h2>
-        <p className="mx-auto mt-1 max-w-[30ch] text-sm text-cream/85">{sub}</p>
         {par ? (
           <p className="pj-star-hint" data-testid="star-hint">
             Done in <b>{match.moves}</b> moves
             {stars < 3 ? <> · ★★★ takes {par} or fewer</> : <> · par was {par}</>}
           </p>
-        ) : null}
+        ) : (
+          <p className="mx-auto mt-1 max-w-[30ch] text-sm text-cream/85">{sub}</p>
+        )}
         <div className="pj-result-score tabular-nums">{formatInt(shown)}</div>
-        <p className="text-xs text-muted">
-          {match.goal ? goalLabel(match.goal) : "Challenge complete"}
+        <p className="pj-won-line" data-testid="won-line">
+          <span>{match.lines} lines</span>
+          <span>×{match.bestCombo} combo</span>
+          {reward ? (
+            <>
+              <span>
+                <GameIcon name="coin" className="inline size-4" /> +{reward.coins}
+              </span>
+              <span>
+                <GameIcon name="gem" className="inline size-4" /> +{reward.gems}
+              </span>
+            </>
+          ) : null}
         </p>
-        <RunStats />
-        <IqAndAwards delay={900 + stars * 450} />
-        <ChestBar />
-        {reward ? (
-          <p className="pj-result-reward">
-            <GameIcon name="coin" className="inline size-5" /> +{reward.coins}
-            <GameIcon name="gem" className="ml-3 inline size-5" /> +{reward.gems}
-          </p>
-        ) : null}
         {nextNew ? (
-          <p className="mt-2 text-sm font-extrabold text-gold">
+          <p className="mt-1 text-sm font-extrabold text-gold">
             <Sparkles className="mr-1 inline size-4" />
             Next: {UNLOCKS[nextNew].name}
           </p>
+        ) : profile.levelStreak >= 2 ? (
+          <p className="pj-won-streak">
+            🔥 {profile.levelStreak} wins in a row · next win: free{" "}
+            {profile.levelStreak >= 10 ? "power blocks" : profile.levelStreak >= 6 ? "arrow + bomb" : "arrow block"}
+          </p>
         ) : null}
-        {profile.levelStreak >= 3 ? (
-          <div className="pj-streak-warn mt-2">
-            🔥 {profile.levelStreak} wins in a row! Next level gives you a free{" "}
-            {profile.levelStreak >= 10
-              ? "arrow, bomb and golden block"
-              : profile.levelStreak >= 6
-                ? "arrow and bomb"
-                : "arrow block"}
-            .
-          </div>
-        ) : profile.levelStreak === 2 ? (
-          <div className="pj-streak-warn mt-2">🔥 Win the next level for a free arrow block!</div>
-        ) : null}
-        <WinHooks />
+        <WinHooks compact />
         <div className="pj-won-actions">
           {!match.daily ? (
             <button
