@@ -119,6 +119,8 @@ export type Match = {
   goal: Goal | null;
   goalProgress: number;
   stonesCleared: number;
+  /** Deal rules this match uses (missing = current). Ranked runs pin it so the server replays them exactly. */
+  dealRules?: DealRules;
   /** Shape ids of the last tray dealt (used to keep deals varied but predictable). */
   lastDeal?: string[];
   /** Seed for this game's deals, so any tray can be reproduced and tested. */
@@ -217,6 +219,10 @@ type Shape = {
   weight: number;
 };
 
+/** Deal rule versions. 1: app 1.1 and earlier. 2: no Z/S/diagonal, fewer repeats, endless ramp. */
+export type DealRules = 1 | 2;
+export const CURRENT_DEAL_RULES: DealRules = 2;
+
 const SHAPES: Shape[] = [
   { id: "o1", cells: [[0, 0]], weight: 9 },
   { id: "i2", cells: [[0, 0], [0, 1]], weight: 11 },
@@ -244,14 +250,14 @@ const SHAPES: Shape[] = [
   },
   { id: "l3", cells: [[0, 0], [1, 0], [1, 1]], weight: 11 },
   { id: "l4", cells: [[0, 0], [1, 0], [2, 0], [2, 1]], weight: 8 },
-  // Predictable deals: Z/S and the gap diagonal are kept for old saves but never dealt (weight 0).
+  // Deal rules v2: Z/S and the gap diagonal are never dealt (see RETIRED_V2); v1 (old app ranked replays) still deals them.
   // 4-block Z / S (turned, they also make the upright "N" shapes).
-  { id: "z4", cells: [[0, 0], [0, 1], [1, 1], [1, 2]], weight: 0 },
-  { id: "s4", cells: [[0, 1], [0, 2], [1, 0], [1, 1]], weight: 0 },
+  { id: "z4", cells: [[0, 0], [0, 1], [1, 1], [1, 2]], weight: 6 },
+  { id: "s4", cells: [[0, 1], [0, 2], [1, 0], [1, 1]], weight: 6 },
   { id: "j4", cells: [[0, 1], [1, 1], [2, 0], [2, 1]], weight: 8 },
   { id: "l5", cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], weight: 5 },
   { id: "corner5", cells: [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0]], weight: 5 },
-  { id: "diag2", cells: [[0, 0], [1, 1]], weight: 0 },
+  { id: "diag2", cells: [[0, 0], [1, 1]], weight: 2 },
 ];
 
 const SHAPE_MAP = new Map(SHAPES.map((s) => [s.id, s]));
@@ -431,11 +437,29 @@ export function bulkyFactor(occupancy: number): number {
 
 /** Shapes in the previous tray; they come back less often so every deal feels fresh but familiar. */
 let recentShapes: ReadonlySet<string> = new Set();
+/** Deal rules for the tray being dealt (1 = app 1.1 and earlier, kept so their ranked runs still replay). */
+let dealRulesNow: DealRules = CURRENT_DEAL_RULES;
+/** Extra lean toward bulky shapes the longer an endless run goes (1 = none). */
+let rampNow = 1;
+/** Shapes v2 never deals. */
+const RETIRED_V2 = new Set(["z4", "s4", "diag2"]);
+
+/**
+ * Endless difficulty ramp (deal rules v2, Sandbox only): bulky shapes get a bit
+ * more common every tray, from ×1 at the start to ×2 by tray 40, then flat.
+ * The board-fullness curve still applies on top, so a crowded board stays fair.
+ */
+export function endlessRamp(deals: number): number {
+  return 1 + Math.min(1, Math.max(0, deals - 5) / 35);
+}
 
 function pickShape(rng: () => number, occupancy = 0): Shape {
-  const k = bulkyFactor(occupancy);
+  const v2 = dealRulesNow >= 2;
+  const k = bulkyFactor(occupancy) * (v2 ? rampNow : 1);
   const weightOf = (sh: Shape) =>
-    (BULKY.has(sh.id) ? sh.weight * k : sh.weight) * (recentShapes.has(sh.id) ? 0.35 : 1);
+    v2 && RETIRED_V2.has(sh.id)
+      ? 0
+      : (BULKY.has(sh.id) ? sh.weight * k : sh.weight) * (v2 && recentShapes.has(sh.id) ? 0.35 : 1);
   const total = SHAPES.reduce((a, sh) => a + weightOf(sh), 0);
   let roll = rng() * total;
   for (const shape of SHAPES) {
@@ -1230,10 +1254,14 @@ export function setPlayScore(board: Cell[][], pieces: Piece[]): number {
 
 function fillTray(match: Match, rng: () => number, easy: boolean): void {
   recentShapes = new Set(match.lastDeal ?? []);
+  dealRulesNow = match.dealRules ?? CURRENT_DEAL_RULES;
+  rampNow = match.mode === "sandbox" ? endlessRamp(match.deals ?? 0) : 1;
   try {
     fillTrayInner(match, rng, easy);
   } finally {
     recentShapes = new Set();
+    dealRulesNow = CURRENT_DEAL_RULES;
+    rampNow = 1;
   }
   match.lastDeal = match.tray.filter((p): p is Piece => p !== null).map((p) => p.shape);
 }
@@ -1363,9 +1391,10 @@ export function newGoalMatch(goal: Goal, features: Features = ALL_FEATURES): Mat
 }
 
 /** Sandbox: endless, plain blocks only, chase the high score. */
-export function newSandboxMatch(seed?: number): Match {
+export function newSandboxMatch(seed?: number, rules?: DealRules): Match {
   const match = blankMatch(PLAIN_FEATURES);
   match.mode = "sandbox";
+  if (rules !== undefined) match.dealRules = rules;
   // A given seed (a server-issued ranked run) makes every deal reproducible.
   if (seed !== undefined) {
     match.seed = seed >>> 0;

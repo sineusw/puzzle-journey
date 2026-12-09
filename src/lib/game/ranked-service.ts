@@ -5,7 +5,7 @@
  */
 
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { RANKED_LIMITS, cleanNick, isMoveList, replayRun } from "./ranked.ts";
+import { RANKED_LIMITS, cleanNick, cleanRules, isMoveList, replayRun } from "./ranked.ts";
 
 /** The slice of the database helper this needs (see src/lib/db.ts). */
 export type RankedSql = {
@@ -68,7 +68,7 @@ export async function startRun(sql: RankedSql, caller: RankedCaller): Promise<St
   return { ok: true, runId, seed, playerId: player.id, newPlayer: player.created };
 }
 
-export async function submitRun(sql: RankedSql, caller: RankedCaller, runId: unknown, moves: unknown): Promise<SubmitResult> {
+export async function submitRun(sql: RankedSql, caller: RankedCaller, runId: unknown, moves: unknown, rules?: unknown): Promise<SubmitResult> {
   const now = caller.now ?? new Date();
   if (typeof runId !== "string" || !ID_RE.test(runId)) return { ok: false, error: "not_found" };
   if (!isMoveList(moves)) return { ok: false, error: "bad_moves" };
@@ -84,7 +84,7 @@ export async function submitRun(sql: RankedSql, caller: RankedCaller, runId: unk
     await sql.query("update bj_runs set status = 'expired' where id = $1 and status = 'open'", [runId]);
     return { ok: false, error: "expired" };
   }
-  const replay = replayRun(Number(run.seed), moves);
+  const replay = replayRun(Number(run.seed), moves, cleanRules(rules));
   if (!replay.ok) {
     // One try per seed: a run that doesn't replay is closed for good.
     await sql.query("update bj_runs set status = 'rejected', finished_at = $2 where id = $1 and status = 'open'", [runId, now]);

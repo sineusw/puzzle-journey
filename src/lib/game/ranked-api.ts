@@ -59,13 +59,13 @@ export const rankedStart = createServerFn({ method: "POST" }).handler(async (): 
 
 export const rankedSubmit = createServerFn({ method: "POST" })
   .validator((d: unknown) => {
-    const x = (d ?? {}) as { runId?: unknown; moves?: unknown };
-    return { runId: x.runId, moves: x.moves };
+    const x = (d ?? {}) as { runId?: unknown; moves?: unknown; rules?: unknown };
+    return { runId: x.runId, moves: x.moves, rules: x.rules };
   })
   .handler(async ({ data }): Promise<SubmitResult> => {
     const ctx = await context();
     if (!ctx) return { ok: false, error: "unavailable" };
-    return ctx.svc.submitRun(ctx.sql, { playerId: ctx.playerId, ip: ctx.ip }, data.runId, data.moves);
+    return ctx.svc.submitRun(ctx.sql, { playerId: ctx.playerId, ip: ctx.ip }, data.runId, data.moves, data.rules);
   });
 
 export const rankedBoard = createServerFn({ method: "GET" }).handler(
