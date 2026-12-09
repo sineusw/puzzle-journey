@@ -7,7 +7,7 @@
  * Shared by the browser (recording) and the server (verifying). No I/O here.
  */
 
-import { newSandboxMatch, placePiece, type Match } from "./engine.ts";
+import { CURRENT_DEAL_RULES, newSandboxMatch, placePiece, type DealRules, type Match } from "./engine.ts";
 
 /** One placement: tray slot, then the board cell of the piece's top-left. */
 export type RankedMove = [slot: number, row: number, col: number];
@@ -25,8 +25,13 @@ export const RANKED_LIMITS = {
 } as const;
 
 /** The match a ranked run starts from. Client and server both build it this way. */
-export function newRankedMatch(seed: number): Match {
-  return newSandboxMatch(seed);
+export function newRankedMatch(seed: number, rules: DealRules = CURRENT_DEAL_RULES): Match {
+  return newSandboxMatch(seed, rules);
+}
+
+/** Deal-rules version from a client (old apps send none: they deal with v1). */
+export function cleanRules(x: unknown): DealRules {
+  return x === 2 ? 2 : 1;
 }
 
 export type ReplayResult =
@@ -57,10 +62,10 @@ export function isMoveList(x: unknown): x is RankedMove[] {
  * Replay a run from its seed. Every move must be legal at the moment it is
  * made, and no move may come after the game is over.
  */
-export function replayRun(seed: number, moves: unknown): ReplayResult {
+export function replayRun(seed: number, moves: unknown, rules: DealRules = 1): ReplayResult {
   if (!Number.isInteger(seed) || seed < 0) return { ok: false, error: "bad seed", atMove: 0 };
   if (!isMoveList(moves)) return { ok: false, error: "bad move list", atMove: 0 };
-  let m = newRankedMatch(seed);
+  let m = newRankedMatch(seed, rules);
   for (let i = 0; i < moves.length; i++) {
     if (m.over) return { ok: false, error: "move after game over", atMove: i };
     const [slot, row, col] = moves[i]!;

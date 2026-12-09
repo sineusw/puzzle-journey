@@ -24,6 +24,7 @@ import {
   dailyNumber,
   emptyBoard,
 
+  CURRENT_DEAL_RULES,
 } from "./engine";
 import {
   ADVENTURE,
@@ -1883,7 +1884,7 @@ async function submitRanked(get: () => GameStore, set: (partial: Partial<GameSto
   submitting = true;
   try {
     const { rankedSubmit } = await import("./ranked-api.ts");
-    const res = await rankedSubmit({ data: { runId: m.ranked.runId, moves: m.ranked.moves } });
+    const res = await rankedSubmit({ data: { runId: m.ranked.runId, moves: m.ranked.moves, rules: m.dealRules ?? CURRENT_DEAL_RULES } });
     const cur = get().match;
     if (cur.ranked?.runId === m.ranked.runId) set({ match: { ...cur, ranked: { ...cur.ranked, submitted: true } } });
     persistSoon(get);

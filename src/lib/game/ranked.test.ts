@@ -7,8 +7,8 @@ import { cleanNick, newRankedMatch, replayRun, type RankedMove } from "./ranked.
 import { setNick, startRun, submitRun, verifiedBoard, type RankedSql } from "./ranked-service.ts";
 
 /** Play a seeded run with a simple bot: first legal spot that clears, else the first legal spot. */
-function playRun(seed: number, limit = 60): { moves: RankedMove[]; final: Match } {
-  let m = newRankedMatch(seed);
+function playRun(seed: number, limit = 60, rules: 1 | 2 = 2): { moves: RankedMove[]; final: Match } {
+  let m = newRankedMatch(seed, rules);
   const moves: RankedMove[] = [];
   while (!m.over && moves.length < limit) {
     let pick: RankedMove | null = null;
@@ -43,10 +43,17 @@ describe("ranked runs: replay", () => {
 
   it("a real run replays to exactly its score", () => {
     const { moves, final } = playRun(777, 80);
-    const r = replayRun(777, moves);
+    const r = replayRun(777, moves, 2);
     assert.ok(r.ok);
     assert.equal(r.score, final.score);
     assert.equal(r.moves, moves.length);
+  });
+
+  it("a run from an old app (deal rules v1, sent without rules) still replays", () => {
+    const { moves, final } = playRun(4242, 80, 1);
+    const r = replayRun(4242, moves);
+    assert.ok(r.ok);
+    assert.equal(r.score, final.score);
   });
 
   it("the same moves on a different seed don't replay", () => {
@@ -80,11 +87,11 @@ describe("ranked runs: server rules", () => {
     assert.ok(start.ok);
     const { moves, final } = playRun(start.seed, 80);
     const caller = { playerId: start.playerId, ip: "1.2.3.4" };
-    const ok = await submitRun(sql, caller, start.runId, moves);
+    const ok = await submitRun(sql, caller, start.runId, moves, 2);
     assert.ok(ok.ok);
     assert.equal(ok.score, final.score, "server's own score");
     assert.equal(ok.rank, 1);
-    const again = await submitRun(sql, caller, start.runId, moves);
+    const again = await submitRun(sql, caller, start.runId, moves, 2);
     assert.deepEqual(again, { ok: false, error: "already_submitted" });
     await setNick(sql, start.playerId, "Luke");
     const board = await verifiedBoard(sql, start.playerId);
@@ -100,7 +107,7 @@ describe("ranked runs: server rules", () => {
     const other = await startRun(sql, { playerId: null, ip: "1.1.1.1" });
     assert.ok(other.ok);
     const { moves } = playRun(start.seed, 20);
-    const r = await submitRun(sql, { playerId: other.playerId, ip: "1.1.1.1" }, start.runId, moves);
+    const r = await submitRun(sql, { playerId: other.playerId, ip: "1.1.1.1" }, start.runId, moves, 2);
     assert.deepEqual(r, { ok: false, error: "not_yours" });
   });
 
@@ -111,11 +118,11 @@ describe("ranked runs: server rules", () => {
     const caller = { playerId: start.playerId, ip: "5.5.5.5" };
     // Moves recorded for some other seed (a "replay attack").
     const stolen = playRun(start.seed + 1, 40).moves;
-    const r = await submitRun(sql, caller, start.runId, stolen);
+    const r = await submitRun(sql, caller, start.runId, stolen, 2);
     assert.equal(r.ok, false);
     // Even the right moves can't be sent after a rejected try.
     const real = playRun(start.seed, 40).moves;
-    const again = await submitRun(sql, caller, start.runId, real);
+    const again = await submitRun(sql, caller, start.runId, real, 2);
     assert.deepEqual(again, { ok: false, error: "already_submitted" });
     assert.equal((await verifiedBoard(sql, null)).length, 0);
   });
@@ -125,7 +132,7 @@ describe("ranked runs: server rules", () => {
     const t0 = new Date("2026-10-17T10:00:00Z");
     const start = await startRun(sql, { playerId: null, ip: "9.9.9.9", now: t0 });
     assert.ok(start.ok);
-    const late = await submitRun(sql, { playerId: start.playerId, ip: "9.9.9.9", now: new Date(t0.getTime() + 4 * 3600_000) }, start.runId, playRun(start.seed, 5).moves);
+    const late = await submitRun(sql, { playerId: start.playerId, ip: "9.9.9.9", now: new Date(t0.getTime() + 4 * 3600_000) }, start.runId, playRun(start.seed, 5).moves, 2);
     assert.deepEqual(late, { ok: false, error: "expired" });
     let limited = false;
     for (let i = 0; i < 40 && !limited; i++) {
