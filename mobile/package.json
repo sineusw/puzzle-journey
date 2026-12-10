@@ -13,7 +13,8 @@
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/splash-screen": "^8.0.0",
     "@capacitor/status-bar": "^8.0.0",
-    "@capgo/native-purchases": "^8.9.17"
+    "@capgo/native-purchases": "^8.9.17",
+    "petty-game-center": "file:plugins/game-center"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2"

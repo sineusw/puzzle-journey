@@ -51,7 +51,7 @@ import {
   type Profile,
 } from "./save";
 import { logEvent } from "./metrics";
-import { askForReminders, clearReminders, isNative, nativeBuy, nativeRestore, scheduleReminders, type Reminder } from "./native";
+import { askForReminders, clearReminders, gcSubmit, isNative, nativeBuy, nativeRestore, scheduleReminders, type Reminder } from "./native";
 import * as audio from "./audio";
 import { primeVoice, setVoiceEnabled, warmVoices } from "./voice";
 import { addRun, awardsFor, emptyRun, percentileOf, puzzleIq, type Award, type RunStats } from "./stats.ts";
@@ -1569,8 +1569,8 @@ export const useGame = create<GameStore>((set, get) => ({
   toggleSetting: (key) => {
     const { profile } = get();
     const settings = { ...profile.settings, [key]: !(profile.settings[key] ?? true) };
-    audio.unlockAudio();
     audio.setMuted(settings.sfx, settings.music);
+    audio.unlockAudio();
     setVoiceEnabled(settings.voice !== false && settings.sfx);
     set({ profile: { ...profile, settings } });
     persistSoon(get);
@@ -1761,6 +1761,7 @@ function finishRun(rs: RunStats, match: Match, profile: Profile): { profile: Pro
   }
   const before = profile.card;
   const card = addRun(before, run, iq, levelStreak);
+  gcSubmit({ score: card.best.score, iq: card.best.iq });
   const board = useBoard.getState();
   const cards = { ...board.cards, [board.myId]: card };
   // Compare against real results only: other players' recent IQs, or the
