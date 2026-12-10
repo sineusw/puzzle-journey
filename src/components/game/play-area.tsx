@@ -136,9 +136,11 @@ export function PlayArea() {
   // A new round (level, mode) gets one fresh measurement; then the size is locked again.
   const refit = useRef<() => void>(() => {});
   const runKey = useGame((s) => s.runStats.startedAt);
+  // The tutorial closing frees the logo and menu space: measure again so the board grows into it.
+  const inTutorial = useGame((s) => s.tutorial !== null);
   useEffect(() => {
     refit.current();
-  }, [runKey]);
+  }, [runKey, inTutorial]);
 
   // Size the board to the largest square that fits the space left for it.
   // Done in JS so every browser (Safari included) gets the same result.

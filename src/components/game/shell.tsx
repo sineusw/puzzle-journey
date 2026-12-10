@@ -2,7 +2,7 @@ import { UndoResetBar } from "./hud-sheets";
 import { IntroSplash } from "./intro";
 import { useEffect, useRef, useState } from "react";
 import { JungleAmbience } from "./ambient";
-import { Crown, Home, Map as MapIcon, MoreHorizontal, Music, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ChevronLeft, Crown, Home, Map as MapIcon, MoreHorizontal, Music, Trophy, Volume2, VolumeX } from "lucide-react";
 import { ADVENTURE, FEATURE_AT, goalLabel, starMoves, xpForLevel, type StarMoves } from "@/lib/game/content";
 import { bindAudioLifecycle } from "@/lib/game/audio";
 import { useGame } from "@/lib/game/store";
@@ -71,7 +71,14 @@ export function GameShell() {
   }, [cancelTarget, selectPiece, setPanel]);
 
   return (
-    <div className="pj-root" data-tab={tab} data-skin={skin} data-tutorial={tutorialOn ? "" : undefined} data-compact={compactLayout ? "" : undefined}>
+    <div
+      className="pj-root"
+      data-tab={tab}
+      data-skin={skin}
+      data-tutorial={tutorialOn ? "" : undefined}
+      data-compact={compactLayout ? "" : undefined}
+      data-playing={tab === "home" && !tutorialOn ? "" : undefined}
+    >
       <IntroSplash />
       <div className="pj-stars" />
       <NightIsle />
@@ -254,6 +261,7 @@ function TitleBar() {
   const limits = goal && levelId ? starMoves(goal, mode, levelId) : null;
   const goalPct = goal ? Math.min(100, Math.round((goalProgress / goal.value) * 100)) : 0;
   const compact = useCompactLayout();
+  const setTab = useGame((s) => s.setTab);
   return (
     <div className={`pj-title${compact ? " is-compact" : ""}`}>
       {compact ? (
@@ -269,7 +277,12 @@ function TitleBar() {
         <TutorialCoach />
       ) : (
         <>
-      <div className="pj-mode-label" data-testid="mode-label">{modeLabel({ mode, levelId })}</div>
+      <div className="pj-mode-row">
+        <button type="button" className="pj-back" onClick={() => setTab(mode === "adventure" ? "adventure" : "lobby")} aria-label="Leave the level (progress is kept)">
+          <ChevronLeft strokeWidth={3} />
+        </button>
+        <div className="pj-mode-label" data-testid="mode-label">{modeLabel({ mode, levelId })}</div>
+      </div>
       {goal ? (
         <div className="pj-objective" data-goal-box="" aria-label={`${goalLabel(goal)}. ${goalPct}% complete.`}>
           <div className="pj-objective-copy">
