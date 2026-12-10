@@ -1055,8 +1055,9 @@ export function boardIsEmpty(board: Cell[][]): boolean {
 }
 
 function coinsFor(clear: ClearInfo | null, gained: number): number {
-  const lineCoins = clear ? clear.lines * 4 : 0;
-  return lineCoins + Math.floor(gained / 80);
+  // Halved (was 4 per line + 1 per 80 points): coins should feel earned, not flood in.
+  const lineCoins = clear ? clear.lines * 2 : 0;
+  return lineCoins + Math.floor(gained / 160);
 }
 
 function updateGoal(match: Match): void {

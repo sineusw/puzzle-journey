@@ -6,6 +6,7 @@ import { ChevronLeft, Crown, Home, Map as MapIcon, MoreHorizontal, Music, Trophy
 import { ADVENTURE, FEATURE_AT, goalLabel, starMoves, xpForLevel, type StarMoves } from "@/lib/game/content";
 import { bindAudioLifecycle } from "@/lib/game/audio";
 import { useGame } from "@/lib/game/store";
+import { logEvent } from "@/lib/game/metrics";
 import { formatInt } from "@/lib/utils";
 import { NightIsle } from "./background";
 import { GameIcon } from "./icons";
@@ -280,7 +281,11 @@ function TitleBar() {
       ) : (
         <>
       <div className="pj-mode-row">
-        <button type="button" className="pj-back" onClick={() => setTab(mode === "adventure" ? "adventure" : "lobby")} aria-label="Leave the level (progress is kept)">
+        <button type="button" className="pj-back" onClick={() => {
+            const m = useGame.getState().match;
+            if (m.levelId && !m.won && !m.over) logEvent("leave_level", { mode: m.mode, level: m.levelId, moves: m.moves });
+            setTab(mode === "adventure" ? "adventure" : "lobby");
+          }} aria-label="Leave the level (progress is kept)">
           <ChevronLeft strokeWidth={3} />
         </button>
         <div className="pj-mode-label" data-testid="mode-label">{modeLabel({ mode, levelId })}</div>

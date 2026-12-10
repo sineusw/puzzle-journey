@@ -50,6 +50,7 @@ import {
   saveProfile,
   type Profile,
 } from "./save";
+import { logEvent } from "./metrics";
 import { askForReminders, clearReminders, isNative, nativeBuy, nativeRestore, scheduleReminders, type Reminder } from "./native";
 import * as audio from "./audio";
 import { primeVoice, setVoiceEnabled, warmVoices } from "./voice";
@@ -321,7 +322,7 @@ type GameStore = {
   /** The player chose to spend a Streak Shield on the next level they start. */
   shieldArmed: boolean;
   toggleShield: () => void;
-  toggleSetting: (key: "sfx" | "music" | "shake" | "voice") => void;
+  toggleSetting: (key: "sfx" | "music" | "shake" | "voice" | "streakNudges") => void;
   /** Mark a one-time tip (e.g. a special block's explanation) as read. */
   dismissTip: (key: string) => void;
   resetProgress: () => void;
@@ -427,6 +428,7 @@ export function applyGrant(profile: Profile, g: Grant): Profile {
     gems: profile.gems + (g.gems ?? 0),
     powerups,
     live: { ...profile.live, passes: profile.live.passes + (g.passes ?? 0), ownedSkins: owned },
+    streakShields: profile.streakShields + (g.shields ?? 0),
   };
 }
 
@@ -507,7 +509,12 @@ export const useGame = create<GameStore>((set, get) => ({
     let profile = settleProfileChallenges(loaded);
     // Welcome back: 4+ hours away earns a free bomb booster.
     const away = profile.lastActive > 0 ? Date.now() - profile.lastActive : 0;
-    if (away >= 12 * 3600_000 && profile.tutorialDone) {
+    if (away >= 3 * 24 * 3600_000 && profile.tutorialDone) {
+      // Back after 3+ days: a bigger gift and a gentler next level to get back into it.
+      profile = { ...profile, coins: profile.coins + 150, powerups: { ...profile.powerups, bomb: profile.powerups.bomb + 1, hammer: profile.powerups.hammer + 1 } };
+      comebackEasy = true;
+      window.setTimeout(() => notify({ icon: "🎁", title: "Welcome back!", sub: "150 coins, a bomb and a hammer. Your next level is a little gentler.", tone: "win" }), 1200);
+    } else if (away >= 12 * 3600_000 && profile.tutorialDone) {
       profile = { ...profile, powerups: { ...profile.powerups, bomb: profile.powerups.bomb + 1 } };
       window.setTimeout(() => notify({ icon: "🎁", title: "Welcome back!", sub: "Here's a free bomb booster.", tone: "win" }), 1200);
     }
@@ -683,6 +690,17 @@ export const useGame = create<GameStore>((set, get) => ({
       const finished = finishRun(rs, result.match, nextProfile);
       nextProfile = finished.profile;
       lastResult = finished.result;
+      breakNudge();
+      if (result.match.levelId && (result.match.mode === "adventure" || result.match.mode === "classic")) {
+        logEvent("level_end", {
+          mode: result.match.mode,
+          level: result.match.levelId,
+          won: result.match.won,
+          moves: result.match.moves,
+          stars: result.match.won ? starsFor(result.match.goal, result.match.moves, result.match.mode, result.match.levelId) : 0,
+          tension: result.match.tension ?? null,
+        });
+      }
     }
     if (result.match.won) {
       const stars = starsFor(result.match.goal, result.match.moves, result.match.mode, result.match.levelId);
@@ -841,7 +859,7 @@ export const useGame = create<GameStore>((set, get) => ({
     // Island finale: every block left on a won board bursts for bonus coins.
     if (result.match.won) {
       const left = result.match.board.flat().filter((c) => c.t !== "e").length;
-      const bonus = Math.max(10, left * 3);
+      const bonus = Math.max(5, left);
       fx.finale = { bonus };
       nextProfile = { ...nextProfile, coins: nextProfile.coins + bonus };
     }
@@ -981,6 +999,10 @@ export const useGame = create<GameStore>((set, get) => ({
   newGame: () => {
     const { match } = get();
     const id = match.levelId;
+    if (match.over && id) {
+      const ended = get().lastResult?.run.endedAt ?? 0;
+      logEvent("retry", { mode: match.mode, level: id, within10s: ended > 0 && Date.now() - ended <= 10_000 });
+    }
     if (match.mode === "adventure" && id) return get().startAdventure(id);
     if (match.mode === "classic" && id) return get().startClassic(id);
     if (match.mode === "challenge" && match.daily) return get().startDaily();
@@ -1026,7 +1048,7 @@ export const useGame = create<GameStore>((set, get) => ({
       return;
     }
     audio.sfxUi();
-    const match = newLevelMatch("adventure", level.id, level.goal, level.stones, adventureFeatures(level.id), level.layout, { tension: levelTension("adventure", level.id) });
+    const match = newLevelMatch("adventure", level.id, level.goal, level.stones, adventureFeatures(level.id), level.layout, { tension: tensionFor("adventure", level.id) });
     applyShield(get, set, match);
     // The island that teaches a power block hands out one free, once the board fills, so players see it work.
     const teach: Partial<Record<string, BonusId>> = { stars: "star", arrows: "rocketH", bombs: "bomb", blast: "blast" };
@@ -1054,7 +1076,7 @@ export const useGame = create<GameStore>((set, get) => ({
       return;
     }
     audio.sfxUi();
-    const match = newLevelMatch("classic", level.id, level.goal, 0, PLAIN_FEATURES, undefined, { tension: levelTension("classic", level.id) });
+    const match = newLevelMatch("classic", level.id, level.goal, 0, PLAIN_FEATURES, undefined, { tension: tensionFor("classic", level.id) });
     applyShield(get, set, match);
     beginRun(get, set, match);
   },
@@ -1490,6 +1512,7 @@ export const useGame = create<GameStore>((set, get) => ({
       p = { ...p, levelStreak: lr.streak.lost };
       set({ lastResult: { ...lr, streak: { ...lr.streak, now: lr.streak.lost, lost: 0 } } });
     }
+    logEvent("continue", { how, mode: get().match.mode, level: get().match.levelId });
     const next = voidRanked(continueMatch(get().match, easy, extra));
     audio.sfxWin();
     const prev = get().runStats;
@@ -1545,7 +1568,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   toggleSetting: (key) => {
     const { profile } = get();
-    const settings = { ...profile.settings, [key]: !profile.settings[key] };
+    const settings = { ...profile.settings, [key]: !(profile.settings[key] ?? true) };
     audio.unlockAudio();
     audio.setMuted(settings.sfx, settings.music);
     setVoiceEnabled(settings.voice !== false && settings.sfx);
@@ -1676,6 +1699,24 @@ export const useGame = create<GameStore>((set, get) => ({
  * work out percentile and awards, and post the card to the leaderboard.
  */
 let remindersBound = false;
+/** When this play session started, and whether the break nudge has shown. */
+const sessionStart = Date.now();
+let breakShown = false;
+/** A friendly "take a break" after 45+ minutes of play in one sitting (once per session). */
+function breakNudge(): void {
+  if (breakShown || Date.now() - sessionStart < 45 * 60_000) return;
+  breakShown = true;
+  window.setTimeout(() => notify({ icon: "🌴", title: "You've played 45 minutes", sub: "Great time for a quick stretch. Your progress is saved.", tone: "info" }), 2600);
+}
+/** Set by a 3+ day comeback: the next campaign level deals more gently. */
+let comebackEasy = false;
+/** Campaign tension, halved once after a comeback. */
+function tensionFor(mode: "adventure" | "classic", id: number): number {
+  const t = levelTension(mode, id);
+  if (!comebackEasy) return t;
+  comebackEasy = false;
+  return t * 0.5;
+}
 let remindersAsked = false;
 
 /** Friendly nudges for when the player is away (only what's actually waiting for them). */
@@ -1685,11 +1726,15 @@ function buildReminders(p: Profile): Reminder[] {
   const l = normalizeLive(p.live);
   if (p.daily.nextAt > now) out.push({ id: 101, title: "🎁 Your daily gift is ready!", body: "Free Jungle Coins are waiting on the island.", at: new Date(p.daily.nextAt) });
   if (l.earned.spins > 0) out.push({ id: 102, title: "🎡 You have a bonus spin!", body: "Spin the Lucky Wheel. The jackpot is 100 gems.", at: new Date(now + 3 * 3600_000) });
-  if (p.levelStreak >= 2) out.push({ id: 103, title: `🔥 Keep your ${p.levelStreak}-win streak alive!`, body: "Win an island today and push for the next streak reward.", at: new Date(now + 20 * 3600_000) });
-  out.push({ id: 104, title: "🏁 The Island Race is heating up", body: "Your rivals are winning islands. Jump back in and climb!", at: new Date(now + 26 * 3600_000) });
+  if (p.levelStreak >= 2 && p.settings.streakNudges !== false) out.push({ id: 103, title: `🔥 Keep your ${p.levelStreak}-win streak alive!`, body: "Win an island today and push for the next streak reward.", at: new Date(now + 20 * 3600_000) });
+  out.push({ id: 104, title: "🏁 This week's Island Race is on", body: "Every island you win counts toward the race prizes.", at: new Date(now + 26 * 3600_000) });
   if (l.piggy >= PIGGY_MIN) out.push({ id: 105, title: "🐷 Your piggy bank is ready to break", body: `${l.piggy.toLocaleString("en-US")} Jungle Coins saved up inside.`, at: new Date(now + 48 * 3600_000) });
-  out.push({ id: 106, title: "🌴 The jungle misses you", body: "A new island is waiting. Can you get 3 stars?", at: new Date(now + 72 * 3600_000) });
-  return out;
+  out.push({ id: 106, title: "🌴 A new island is waiting", body: "Come back for a welcome gift and a fresh island.", at: new Date(now + 72 * 3600_000) });
+  // At most one nudge a day: keep the earliest, skip any that land within 22 hours of the last one kept.
+  out.sort((a, b) => a.at.getTime() - b.at.getTime());
+  const kept: Reminder[] = [];
+  for (const r of out) if (!kept.length || r.at.getTime() - kept[kept.length - 1]!.at.getTime() >= 22 * 3600_000) kept.push(r);
+  return kept;
 }
 
 function finishRun(rs: RunStats, match: Match, profile: Profile): { profile: Profile; result: RunResult } {

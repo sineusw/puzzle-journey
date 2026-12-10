@@ -17,6 +17,7 @@ import {
   VolumeX,
   Vibrate,
   X,
+  Bell,
 } from "lucide-react";
 import {
   ADVENTURE,
@@ -32,7 +33,7 @@ import {
   FEATURE_AT,
   type FeatureId,
 } from "@/lib/game/content";
-import { useGame } from "@/lib/game/store";
+import { CHEST_SIZE, useGame } from "@/lib/game/store";
 import { VISITOR_IDS, VISITOR_META } from "@/lib/game/visitors";
 import { formatInt } from "@/lib/utils";
 import { GameIcon, type IconName } from "./icons";
@@ -390,6 +391,12 @@ function SettingsSheet() {
         icon={profile.settings.voice !== false ? Volume2 : VolumeX}
         on={profile.settings.voice !== false}
         onClick={() => toggleSetting("voice")}
+      />
+      <ToggleRow
+        label="Streak reminders"
+        icon={Bell}
+        on={profile.settings.streakNudges !== false}
+        onClick={() => toggleSetting("streakNudges")}
       />
       <ToggleRow
         label="Screen shake"
@@ -850,6 +857,7 @@ function WonSheet() {
           </p>
         ) : null}
         <StreakLine />
+        <NextReward />
         <WinHooks compact />
         <div className="pj-won-actions">
           {!match.daily ? (
@@ -1204,4 +1212,18 @@ function StreakLine() {
     return <p className="pj-won-streak">🔥 {st.now} wins in a row{next ? ` · reward at ${next}` : ""}</p>;
   }
   return null;
+}
+
+/** After a win: the single next reward and how close it is (a reason to play one more). */
+function NextReward() {
+  const chest = useGame((s) => s.profile.chest ?? 0);
+  const opened = useGame((s) => s.chestOpened);
+  if (opened) return <div className="pj-next-reward is-open">🎁 Chest opened! +{opened.coins} coins · +{opened.gems} gems</div>;
+  const left = CHEST_SIZE - chest;
+  return (
+    <div className="pj-next-reward" aria-label={`Treasure chest ${chest} of ${CHEST_SIZE}`}>
+      <span>🎁 Treasure chest · {left === 1 ? "1 more win!" : `${left} more wins`}</span>
+      <i aria-hidden="true"><b style={{ width: `${(chest / CHEST_SIZE) * 100}%` }} /></i>
+    </div>
+  );
 }

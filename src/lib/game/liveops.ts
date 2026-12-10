@@ -13,6 +13,8 @@ export type Grant = {
   powers?: Partial<Record<PowerId, number>>;
   passes?: number;
   skin?: SkinId;
+  /** Streak Shields. */
+  shields?: number;
 };
 
 /* ------------------------------------------------------------------ shop */
@@ -78,6 +80,7 @@ export const SHOP: ShopItem[] = [
     grant: { powers: { hammer: 5, refresh: 5, bomb: 5, freeze: 5 } },
     tag: "Popular",
   },
+  { id: "shield1", section: "passes", name: "Streak Shield", blurb: "Spend it before a level: lose that level and keep your win streak.", art: ["/icons/shield.svg"], qty: "×1", coins: 1500, grant: { shields: 1 } },
   { id: "pass1", section: "passes", name: "Continue Pass", blurb: "Keep going after you run out of room, with easier blocks.", art: ["/icons/refresh.webp"], qty: "×1", coins: 900, usd: 0.99, grant: { passes: 1 } },
   { id: "pass5", section: "passes", name: "Continue Passes", blurb: "Five continues, each with easier blocks after.", art: ["/icons/refresh.webp"], qty: "×5", coins: 4000, usd: 3.99, grant: { passes: 5 }, tag: "Save 20%" },
   { id: "coins1", section: "coins", name: "Pile of Jungle Coins", blurb: "", art: ["/icons/coin.webp"], qty: "1,200", gems: 60, usd: 0.99, grant: { coins: 1200 } },
@@ -325,6 +328,7 @@ export function grantParts(g: Grant): Array<{ icon: string; text: string }> {
     if (n) out.push({ icon: `/icons/${({ freeze: "frost", laser: "hammer", cross: "bomb", paint: "refresh" } as Record<string, string>)[k] ?? k}.webp`, text: `${n} ${POWER_NAME[k]}` });
   }
   if (g.passes) out.push({ icon: "/icons/refresh.webp", text: `${g.passes} Continue Pass${g.passes > 1 ? "es" : ""}` });
+  if (g.shields) out.push({ icon: "/icons/shield.svg", text: `${g.shields} Streak Shield${g.shields > 1 ? "s" : ""}` });
   if (g.skin) out.push({ icon: "/icons/skins.webp", text: `${SKINS.find((s) => s.id === g.skin)?.name ?? "New"} skin` });
   return out;
 }

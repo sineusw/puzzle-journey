@@ -4582,3 +4582,8 @@ html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text
 /* During a level the home shortcuts (Daily, Map, Challenges, Shop) stay off the play screen. */
 .pj-root[data-playing] .pj-rails { display: none; }
 .pj-power-more .pj-power-emoji { font-size: 18px; letter-spacing: 1px; color: #fff6dc; }
+
+.pj-next-reward { margin: 6px auto 0; max-width: 300px; font-size: 13px; font-weight: 800; color: #fff6dc; text-align: center; }
+.pj-next-reward i { display: block; height: 8px; margin-top: 4px; border-radius: 99px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.pj-next-reward b { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffd27a, #ff9f3c); }
+.pj-next-reward.is-open { color: #ffd27a; }

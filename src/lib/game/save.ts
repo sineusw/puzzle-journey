@@ -21,7 +21,7 @@ export type Profile = {
   bestCombo: number;
   games: number;
   powerups: PowerCounts;
-  settings: { sfx: boolean; music: boolean; shake: boolean; voice: boolean };
+  settings: { sfx: boolean; music: boolean; shake: boolean; voice: boolean; streakNudges?: boolean };
   daily: { lastClaim: number; streak: number; nextAt: number };
   quests: QuestProgress;
   questDay: string;
