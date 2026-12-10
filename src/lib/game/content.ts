@@ -423,6 +423,26 @@ export function xpForLevel(level: number): number {
   return 700 + level * 220;
 }
 
+/**
+ * Dealer tension for a campaign level, 0 (gentle) to 1 (boss): a sawtooth,
+ * not a ramp. The first 3 levels are always gentle.
+ * - Adventure follows each world's WAVE (easy wins, a hard island, an easy bonus, the boss on top).
+ * - Classic repeats easy, easy, easy, medium, hard, easy; every 10th level is a breather.
+ * Both creep up slowly the further you go.
+ */
+const CLASSIC_SAW = [0.15, 0.2, 0.25, 0.55, 0.9, 0.1];
+export function levelTension(mode: "adventure" | "classic", id: number): number {
+  if (id <= 3) return 0.05;
+  const creep = Math.min(0.15, id / 600);
+  if (mode === "adventure") {
+    const k = (id - 1) % WORLD_SIZE;
+    if (k === WORLD_SIZE - 1) return 1;
+    return Math.min(1, Math.max(0, (WAVE[k]! - 0.8) / 0.4) * 0.85 + creep);
+  }
+  if (id % 10 === 0) return 0.1;
+  return Math.min(1, CLASSIC_SAW[(id - 1) % CLASSIC_SAW.length]! + creep);
+}
+
 /** Most moves allowed for 3 and for 2 stars; any win earns 1 star. */
 export type StarMoves = { three: number; two: number };
 
@@ -432,10 +452,13 @@ export type StarMoves = { three: number; two: number };
  * lines level are about equally hard to 3-star. Anything else falls back to
  * a formula.
  */
-/** Stars come easier than the bot calibration: 3 stars with 35% more moves, 2 stars with 50% more. */
+/**
+ * 3 stars = the bot calibration exactly, so it takes real planning; 2 stars get
+ * 25% extra room. (Was +35% / +50%, which let almost every win earn 3 stars.)
+ */
 function generous(m: StarMoves): StarMoves {
-  const three = Math.round(m.three * 1.35);
-  return { three, two: Math.max(three + 3, Math.round(m.two * 1.5)) };
+  const three = m.three;
+  return { three, two: Math.max(three + 3, Math.round(m.two * 1.25)) };
 }
 
 export function starMoves(goal: Goal, mode?: string | null, levelId?: number | null): StarMoves {

@@ -128,6 +128,13 @@ export type Match = {
   /** Trays dealt so far (with `seed`, picks the next deal's random stream). */
   deals?: number;
   /**
+   * Level difficulty for the dealer, 0 (gentle) to 1 (boss). Only campaign
+   * levels set it; Sandbox, Daily and ranked runs leave it unset and deal as before.
+   */
+  tension?: number;
+  /** Deal number when the next "dream" set (one that clears lines) is due. */
+  dreamAt?: number;
+  /**
    * A ranked run (server-issued seed): the placements so far, sent for
    * verification when the game ends. `void` = a booster or continue was used,
    * so the run no longer counts.
@@ -1252,10 +1259,47 @@ export function setPlayScore(board: Cell[][], pieces: Piece[]): number {
   return best;
 }
 
+/** Board fill above which the player is "in trouble" and may get a rescue. */
+export const DANGER_FILL = 0.6;
+
+/**
+ * Campaign dealer: picks from fair, placeable sets ranked best-first.
+ * - Normal turns: harder levels draw from further down the ranking, so the
+ *   player has to plan instead of getting the perfect set every time.
+ * - Danger (board over 60% full): a rescue set some of the time
+ *   (about 7 in 10 on easy levels, 1 in 4 on bosses), never always.
+ * - Every 8–12 deals: a "dream" set that clears lines, the moments players remember.
+ */
+function tensionPick(
+  match: Match,
+  cands: Array<{ set: Piece[]; score: number }>,
+  tension: number,
+  occ: number,
+  rng: () => number,
+): Piece[] | undefined {
+  if (!cands.length) return undefined;
+  const n = match.deals ?? 0;
+  match.dreamAt ??= n + 8 + Math.floor(rng() * 5);
+  const best = cands[0]!;
+  if (n >= match.dreamAt && best.score >= 40) {
+    match.dreamAt = n + 8 + Math.floor(rng() * 5);
+    return best.set;
+  }
+  if (occ > DANGER_FILL && rng() < 0.7 - 0.45 * tension) {
+    return cands[Math.floor(rng() * Math.min(3, cands.length))]!.set;
+  }
+  // Draw from a window that slides down the ranking as tension rises.
+  const window = Math.max(1, Math.round(cands.length / 3));
+  const start = Math.min(cands.length - window, Math.round(tension * 0.65 * cands.length));
+  return cands[start + Math.floor(rng() * window)]!.set;
+}
+
 function fillTray(match: Match, rng: () => number, easy: boolean): void {
   recentShapes = new Set(match.lastDeal ?? []);
   dealRulesNow = match.dealRules ?? CURRENT_DEAL_RULES;
   rampNow = match.mode === "sandbox" ? endlessRamp(match.deals ?? 0) : 1;
+  // Campaign tension: on an open board, harder levels lean on bigger pieces that force real decisions.
+  if (match.tension !== undefined) rampNow = 1 + match.tension * (occupancy(match.board) < 0.35 ? 1.6 : 0.6);
   try {
     fillTrayInner(match, rng, easy);
   } finally {
@@ -1323,15 +1367,25 @@ function fillTrayInner(match: Match, rng: () => number, easy: boolean): void {
       cands.push({ set, score: setPlayScore(match.board, set) });
     }
     cands.sort((a, b) => b.score - a.score);
-    // Hand over one of the top three: always a set that slots in easily.
-    const top = cands.slice(0, Math.min(3, cands.length));
-    pieces = sprinkle(top[Math.floor(rng() * top.length)]?.set ?? makeFitting()).map(depower);
+    const tension = match.tension;
+    let pick: Piece[] | undefined;
+    if (tension === undefined) {
+      // Hand over one of the top three: always a set that slots in easily.
+      const top = cands.slice(0, Math.min(3, cands.length));
+      pick = top[Math.floor(rng() * top.length)]?.set;
+    } else {
+      pick = tensionPick(match, cands, tension, occ, rng);
+    }
+    pieces = sprinkle(pick ?? makeFitting()).map(depower);
   } else {
     pieces = sprinkle(makeFitting()).map(depower);
   }
   // Fair and fun: if nothing in the tray can finish a line, most of the time the
   // last piece becomes one that can (only if the set stays playable).
-  if (normal && occ > 0.2 && !pieces.some((p) => clearsALine(match.board, p.cells)) && rng() < 0.75) {
+  const t = match.tension;
+  const clutchAt = t === undefined ? 0.2 : 0.35;
+  const clutchOdds = t === undefined ? 0.75 : 0.6 - 0.45 * t;
+  if (normal && occ > clutchAt && !pieces.some((p) => clearsALine(match.board, p.cells)) && rng() < clutchOdds) {
     const clutch = clutchPiece(match.board, rng, f, occ);
     if (clutch) {
       const trial = [...pieces.slice(0, 2), clutch];
@@ -1518,6 +1572,7 @@ export function newLevelMatch(
   stones: number,
   features: Features,
   layout?: Layout,
+  opts?: { tension?: number; seed?: number },
 ): Match {
   const rng = mulberry32(levelId * 9973 + (mode === "classic" ? 4219 : 17));
   const board = emptyBoard();
@@ -1528,6 +1583,11 @@ export function newLevelMatch(
   match.mode = mode;
   match.levelId = levelId;
   match.goal = goal;
+  if (opts?.tension !== undefined) {
+    match.tension = Math.max(0, Math.min(1, opts.tension));
+    // Same level, same deals: a retry is about playing better, not luck.
+    match.seed = (opts.seed ?? levelId * 7919 + (mode === "classic" ? 104729 : 0)) >>> 0;
+  }
   if (goal.type === "gems") match.gemsTotal = board.flat().filter((c) => c.t === "b" && c.gm).length;
   fillTray(match, rng, levelId <= 2);
   updateGoal(match);

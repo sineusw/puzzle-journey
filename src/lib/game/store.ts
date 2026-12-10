@@ -35,6 +35,7 @@ import {
   SKINS,
   adventureFeatures,
   goalLabel,
+  levelTension,
   starsFor,
   xpForLevel,
   type PowerId,
@@ -799,14 +800,14 @@ export const useGame = create<GameStore>((set, get) => ({
       combo: result.combo,
       praise: clear ? praiseFor(clear.lines, result.perfect) : null,
       perfect: result.perfect,
-      shake: Boolean(clear && profile.settings.shake && (clear.lines >= 1 || clear.bombs || clear.rockets || clear.blasts || result.perfect)),
+      shake: Boolean(profile.settings.shake && ((clear && (clear.lines >= 1 || clear.bombs || clear.rockets || clear.blasts || result.perfect)) || result.match.over)),
       placedCells: placedPiece?.cells.length ?? 1,
       special: clear?.blasts ? "blast" : clear?.bombs ? "bomb" : clear?.rockets ? "rocket" : null,
       milestone,
       newBest,
       comboWarning: !clear && m.combo > 0 && m.sinceClear === COMBO_WINDOW - 1,
       fired: clear?.fired ?? [],
-      caption,
+      caption: result.match.over ? "No moves!" : caption,
       swept: clear?.swept ?? null,
       zapLines: clear?.zapLines ?? 0,
       star: result.star ?? null,
@@ -831,8 +832,15 @@ export const useGame = create<GameStore>((set, get) => ({
       lastResult,
       levelUpTo: leveled.leveled,
       chestOpened,
-      panel: result.match.won ? null : result.match.over ? "over" : get().panel,
+      panel: result.match.won || result.match.over ? null : get().panel,
     });
+    if (result.match.over) {
+      // Stuck: a short beat (board shakes, "No moves!") before the continue offer, so it never feels abrupt.
+      const overMatch = result.match;
+      window.setTimeout(() => {
+        if (get().match === overMatch && !get().panel) set({ panel: "over" });
+      }, 800);
+    }
     if (result.match.won) {
       const wonMatch = result.match;
       window.setTimeout(() => {
@@ -993,7 +1001,7 @@ export const useGame = create<GameStore>((set, get) => ({
     }
     audio.sfxUi();
     const match = withStreakBoosters(
-      newLevelMatch("adventure", level.id, level.goal, level.stones, adventureFeatures(level.id), level.layout),
+      newLevelMatch("adventure", level.id, level.goal, level.stones, adventureFeatures(level.id), level.layout, { tension: levelTension("adventure", level.id) }),
       profile.levelStreak,
     );
     // The island that teaches a power block hands out one free, once the board fills, so players see it work.
@@ -1023,7 +1031,7 @@ export const useGame = create<GameStore>((set, get) => ({
       return;
     }
     audio.sfxUi();
-    beginRun(get, set, withStreakBoosters(newLevelMatch("classic", level.id, level.goal, 0, PLAIN_FEATURES), get().profile.levelStreak));
+    beginRun(get, set, withStreakBoosters(newLevelMatch("classic", level.id, level.goal, 0, PLAIN_FEATURES, undefined, { tension: levelTension("classic", level.id) }), get().profile.levelStreak));
     streakBanner(set, get().profile.levelStreak);
   },
 

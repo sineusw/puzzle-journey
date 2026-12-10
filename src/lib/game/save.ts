@@ -2,7 +2,7 @@ import { emptyChallenges, normalizeChallenges, type ChallengeState } from "./cha
 import { emptyLive, normalizeLive, type Live } from "./liveops.ts";
 import { newLevelMatch, sanitizeMatch, type Match } from "./engine.ts";
 import { emptyCard, type PlayerCard } from "./stats.ts";
-import { ADVENTURE, adventureFeatures, type PowerId, type QuestId, type SkinId, type UnlockId } from "./content.ts";
+import { ADVENTURE, adventureFeatures, levelTension, type PowerId, type QuestId, type SkinId, type UnlockId } from "./content.ts";
 
 export const SAVE_VERSION = 3;
 export const SAVE_KEY = "puzzle-journey-v1";
@@ -213,7 +213,7 @@ export function saveProfile(profile: Profile): void {
 /** The run a brand-new player starts with: Adventure level 1, plain blocks. */
 export function firstMatch(): Match {
   const lvl = ADVENTURE[0]!;
-  return newLevelMatch("adventure", lvl.id, lvl.goal, lvl.stones, adventureFeatures(lvl.id));
+  return newLevelMatch("adventure", lvl.id, lvl.goal, lvl.stones, adventureFeatures(lvl.id), lvl.layout, { tension: levelTension("adventure", lvl.id) });
 }
 
 export function ensureMatch(profile: Profile): Profile {

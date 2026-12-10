@@ -612,6 +612,18 @@ export function SpinSheet() {
 
 /* -------------------------------------------------------------- continue */
 
+/** Near-miss line: honest about how close they got, with the goal's own unit. */
+function oomLine(goal: { type: string; value: number } | null, progress: number, left: number): string {
+  if (!goal || left <= 0) return "No room left for these blocks.";
+  const unit =
+    goal.type === "lines" ? (left === 1 ? "line" : "lines")
+    : goal.type === "gems" ? (left === 1 ? "gem" : "gems")
+    : goal.type === "combo" ? (left === 1 ? "combo step" : "combo steps")
+    : "points";
+  const pct = progress / goal.value;
+  return pct >= 0.8 ? `So close! Just ${formatInt(left)} ${unit} short!` : pct >= 0.5 ? `Over halfway! ${formatInt(left)} ${unit} to go.` : `${formatInt(left)} ${unit} to go. You can do this!`;
+}
+
 /** First thing a player sees when no block fits: watch an ad, pay Jungle Coins, or start over. */
 export function OutOfMovesPrompt({ onResults }: { onResults: () => void }) {
   const coins = useGame((s) => s.profile.coins);
@@ -640,7 +652,7 @@ export function OutOfMovesPrompt({ onResults }: { onResults: () => void }) {
       <span className="pj-oom-leaf is-br" aria-hidden="true">🌴</span>
       <div className="pj-oom-emoji" aria-hidden="true">🙈</div>
       <h2 className="pj-oom-title font-display">Out of moves!</h2>
-      <p className="pj-oom-sub">{goal && left > 0 ? `So close. Only ${formatInt(left)} to go!` : "No room left for these blocks."}</p>
+      <p className="pj-oom-sub">{oomLine(goal, progress, left)}</p>
       {goal ? (
         <div className="pj-result-progress" aria-hidden="true">
           <span style={{ width: `${Math.round(Math.min(1, progress / goal.value) * 100)}%` }} />

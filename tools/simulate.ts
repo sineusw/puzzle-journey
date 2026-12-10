@@ -23,7 +23,7 @@ import {
   type Match,
   type Piece,
 } from "../src/lib/game/engine.ts";
-import { ADVENTURE, CLASSIC, adventureFeatures, starsFor, starPar } from "../src/lib/game/content.ts";
+import { ADVENTURE, CLASSIC, adventureFeatures, levelTension, starsFor, starPar } from "../src/lib/game/content.ts";
 import { PLAIN_FEATURES, cloneFeatures } from "../src/lib/game/engine.ts";
 import { writeFileSync } from "node:fs";
 
@@ -221,7 +221,7 @@ for (const lvl of levels) {
     const games = strategy === "planner" ? Math.max(20, Math.floor(N / 2)) : N;
     const rs: GameResult[] = [];
     for (let g = 0; g < games; g++) {
-      const start = newLevelMatch(lvl.mode, lvl.id, lvl.goal, lvl.stones, lvl.features, "layout" in lvl ? lvl.layout : undefined);
+      const start = newLevelMatch(lvl.mode, lvl.id, lvl.goal, lvl.stones, lvl.features, "layout" in lvl ? lvl.layout : undefined, process.env.SIM_OLD ? undefined : { tension: levelTension(lvl.mode, lvl.id), seed: SEED_BASE + g * 104723 + lvl.id });
       // Deal legality is checked on the greedy games (the most deals per game).
       rs.push(play(start, strategy, SEED_BASE + g * 7919 + lvl.id, strategy === "greedy"));
     }
