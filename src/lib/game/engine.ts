@@ -132,6 +132,8 @@ export type Match = {
    * levels set it; Sandbox, Daily and ranked runs leave it unset and deal as before.
    */
   tension?: number;
+  /** A Streak Shield was spent on this level: losing it keeps the win streak. */
+  shielded?: boolean;
   /** Deal number when the next "dream" set (one that clears lines) is due. */
   dreamAt?: number;
   /**

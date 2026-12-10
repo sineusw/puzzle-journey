@@ -262,6 +262,8 @@ function TitleBar() {
   const goalPct = goal ? Math.min(100, Math.round((goalProgress / goal.value) * 100)) : 0;
   const compact = useCompactLayout();
   const setTab = useGame((s) => s.setTab);
+  const streak = useGame((s) => s.profile.levelStreak);
+  const shielded = useGame((s) => Boolean(s.match.shielded));
   return (
     <div className={`pj-title${compact ? " is-compact" : ""}`}>
       {compact ? (
@@ -282,6 +284,11 @@ function TitleBar() {
           <ChevronLeft strokeWidth={3} />
         </button>
         <div className="pj-mode-label" data-testid="mode-label">{modeLabel({ mode, levelId })}</div>
+        {streak >= 2 && (mode === "adventure" || mode === "classic") ? (
+          <span className="pj-streak-chip" aria-label={`${streak} wins in a row${shielded ? ", protected by a shield" : ""}`}>
+            {shielded ? "🛡️" : "🔥"}{streak}
+          </span>
+        ) : null}
       </div>
       {goal ? (
         <div className="pj-objective" data-goal-box="" aria-label={`${goalLabel(goal)}. ${goalPct}% complete.`}>

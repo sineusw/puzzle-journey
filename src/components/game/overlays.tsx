@@ -57,6 +57,7 @@ import {
   ShopSheet,
   SkinsScreen,
   SpinSheet,
+  StreakShieldToggle,
 } from "./store-ui";
 import { normalizeLive } from "@/lib/game/liveops";
 import { useHouseAd } from "@/lib/game/ads";
@@ -190,10 +191,16 @@ export function PowerBar() {
   const lockAt = (id: PowerId) => unlockLevel(UNLOCK_OF[id]);
   // Unlocked boosters, plus the next one coming up (with the island it opens on).
   const nextLocked = all.filter((i) => !open.includes(i.id)).sort((a, b) => lockAt(a.id) - lockAt(b.id))[0];
-  const items = all.filter((i) => open.includes(i.id) || i === nextLocked);
+  const allItems = all.filter((i) => open.includes(i.id) || i === nextLocked);
+  // Show at most 4 at a time: the ones you own most of first; the rest slide out from "More".
+  const [more, setMore] = useState(false);
+  const owned = allItems.filter((i) => open.includes(i.id)).sort((a, b) => (powerups[b.id] ?? 0) - (powerups[a.id] ?? 0));
+  const ordered = [...owned, ...allItems.filter((i) => !open.includes(i.id))];
+  const capped = ordered.length > 4 && !more;
+  const items = capped ? ordered.slice(0, 3) : ordered;
   const icon = (item: (typeof all)[number]) => (item.icon ? <GameIcon name={item.icon} /> : <span className="pj-power-emoji">{item.emoji}</span>);
   return (
-    <div className="pj-powers" style={{ ["--n" as string]: items.length }}>
+    <div className="pj-powers" style={{ ["--n" as string]: items.length + (ordered.length > 4 ? 1 : 0) }}>
       {items.map((item) => (
         <div key={item.id} className="pj-power-wrap">
           {open.includes(item.id) ? (
@@ -232,6 +239,13 @@ export function PowerBar() {
           )}
         </div>
       ))}
+      {ordered.length > 4 ? (
+        <div className="pj-power-wrap">
+          <button type="button" className="pj-power pj-power-more" onClick={() => setMore(!more)} aria-label={more ? "Fewer boosters" : "More boosters"} aria-expanded={more}>
+            <span className="pj-power-emoji">{more ? "✕" : "•••"}</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -706,6 +720,7 @@ function OverResults() {
       ) : (
         <p className="text-xs text-muted">Best {formatInt(Math.max(best, match.score))}</p>
       )}
+      <StreakLine />
       <RunStats />
       <IqAndAwards delay={700} />
       <ContinueOptions />
@@ -757,7 +772,8 @@ function WonSheet() {
     : CHALLENGES.find((c) => c.goal.type === match.goal?.type && c.goal.value === match.goal?.value)
         ?.reward;
   const [lit, setLit] = useState(0);
-  const shown = useCountUp(match.score, 1000, 400 + stars * 450);
+  // Start counting right away so the score never sits at 0 on a won level.
+  const shown = useCountUp(match.score, 900, 250);
   const [title, sub] = WIN_LINES[stars]!;
   useEffect(() => {
     audio.feelLevelComplete();
@@ -814,7 +830,7 @@ function WonSheet() {
         )}
         <div className="pj-result-score tabular-nums">{formatInt(shown)}</div>
         <p className="pj-won-line" data-testid="won-line">
-          <span>{match.lines} lines</span>
+          <span>{match.lines} {match.lines === 1 ? "line" : "lines"}</span>
           <span>×{match.bestCombo} combo</span>
           {reward ? (
             <>
@@ -832,12 +848,8 @@ function WonSheet() {
             <Sparkles className="mr-1 inline size-4" />
             Next: {UNLOCKS[nextNew].name}
           </p>
-        ) : profile.levelStreak >= 2 ? (
-          <p className="pj-won-streak">
-            🔥 {profile.levelStreak} wins in a row · next win: free{" "}
-            {profile.levelStreak >= 10 ? "power blocks" : profile.levelStreak >= 6 ? "arrow + bomb" : "arrow block"}
-          </p>
         ) : null}
+        <StreakLine />
         <WinHooks compact />
         <div className="pj-won-actions">
           {!match.daily ? (
@@ -1063,6 +1075,7 @@ function ClassicList() {
       <div className="pj-lobby-bar pj-classic-bar" aria-hidden="true">
         <span style={{ width: `${((unlocked - 1) / CLASSIC.length) * 100}%` }} />
       </div>
+      <StreakShieldToggle />
       <button type="button" className="pj-lobby-play pj-classic-go" onClick={() => startClassic(unlocked)}>
         ▶ Level {unlocked}
       </button>
@@ -1177,4 +1190,18 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="mt-1 font-display text-xl tabular-nums">{value}</div>
     </div>
   );
+}
+
+/** Win streak after a result: milestone rewards, the next milestone, or a graceful "streak ended". */
+function StreakLine() {
+  const st = useGame((s) => (s.lastResult?.run.startedAt === s.runStats.startedAt ? s.lastResult?.streak : undefined));
+  if (!st) return null;
+  if (st.milestone) return <p className="pj-won-streak is-milestone">🔥 {st.now} wins in a row! {st.milestone}</p>;
+  if (st.shielded) return <p className="pj-won-streak">🛡️ Shield used: your 🔥{st.now} streak is safe.</p>;
+  if (st.lost >= 2) return <p className="pj-won-streak is-ended">Streak ended at {st.lost} · your best is {st.best}. Start a new one!</p>;
+  if (st.now >= 2) {
+    const next = [3, 5, 10, 25].find((n) => n > st.now);
+    return <p className="pj-won-streak">🔥 {st.now} wins in a row{next ? ` · reward at ${next}` : ""}</p>;
+  }
+  return null;
 }

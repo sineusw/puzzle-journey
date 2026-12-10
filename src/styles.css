@@ -4553,3 +4553,32 @@ html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text
 }
 .pj-root[data-playing] .pj-back svg { width: 20px; height: 20px; }
 .pj-root[data-playing] .pj-mode-row { margin-top: 6px; min-height: 34px; }
+
+/* Win streak: in-play chip, pre-level shield toggle, result line states */
+.pj-streak-chip { display: none; }
+.pj-root[data-playing] .pj-streak-chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  padding: 4px 9px; border-radius: 12px; font-weight: 800; font-size: 14px;
+  color: #ffd27a; background: rgba(10, 20, 40, 0.65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.pj-shield-toggle {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0;
+  padding: 9px 12px; border-radius: 16px; text-align: left; color: #fff6dc;
+  background: rgba(10, 20, 40, 0.55); border: 2px solid rgba(255, 255, 255, 0.14);
+}
+.pj-shield-toggle b { display: block; font-size: 14px; }
+.pj-shield-toggle small { display: block; font-size: 12px; opacity: 0.8; }
+.pj-shield-toggle.is-on { border-color: #6fe3ff; background: rgba(40, 120, 160, 0.45); }
+.pj-shield-toggle:disabled { opacity: 0.55; cursor: default; }
+.pj-shield-check { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-weight: 900; background: rgba(255, 255, 255, 0.12); }
+.pj-shield-toggle.is-on .pj-shield-check { background: #6fe3ff; color: #08304a; }
+.pj-won-streak.is-milestone { color: #ffd27a; font-weight: 800; }
+.pj-won-streak.is-ended { opacity: 0.85; }
+@media (max-height: 700px) {
+  .pj-sheet.pj-result.is-won .pj-won-streak.is-milestone { display: block; }
+}
+
+/* During a level the home shortcuts (Daily, Map, Challenges, Shop) stay off the play screen. */
+.pj-root[data-playing] .pj-rails { display: none; }
+.pj-power-more .pj-power-emoji { font-size: 18px; letter-spacing: 1px; color: #fff6dc; }

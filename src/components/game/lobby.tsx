@@ -88,7 +88,7 @@ export function LobbyScreen() {
         </button>
         <ChestBar />
         <div className="pj-lobby-chips">
-          {profile.levelStreak >= 1 ? <span>🔥 {profile.levelStreak} win streak</span> : <span>🔥 Win 3 in a row for a free power block</span>}
+          {profile.levelStreak >= 1 ? <span>🔥 {profile.levelStreak} win streak</span> : <span>🔥 Win 3 in a row for a streak reward</span>}
           {profile.daily.streak >= 1 ? <span>📅 Day {profile.daily.streak}</span> : null}
         </div>
       </div>
