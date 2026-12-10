@@ -426,7 +426,7 @@ function SettingsSheet() {
       >
         Reset progress
       </button>
-      <VisitorDebug />
+      {import.meta.env.DEV ? <VisitorDebug /> : null}
     </Sheet>
   );
 }
