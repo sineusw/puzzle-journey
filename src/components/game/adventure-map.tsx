@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Lock, Play, Star } from "lucide-react";
+import { StreakShieldToggle } from "./store-ui";
 import { ADVENTURE, UNLOCKS, WORLD_SIZE, goalLabel, worldOf } from "@/lib/game/content";
 import { useGame } from "@/lib/game/store";
 import { SpecialFace } from "./tile-art";
@@ -240,6 +241,7 @@ export function AdventureMap() {
           </div>
         </div>
         {level.introduces ? <div className="pj-new-chip pj-advcard-new">✨ New here: {UNLOCKS[level.introduces].name}</div> : null}
+        {!locked ? <StreakShieldToggle /> : null}
         <button type="button" className="pj-advcard-play" disabled={locked} onClick={() => startAdventure(level.id)}>
           {locked ? <Lock className="size-5" /> : <Play className="size-6" fill="currentColor" />}
           <span>{locked ? `Beat island ${level.id - 1} to unlock` : (stars[String(level.id)] ?? 0) ? "Play again" : "Play"}</span>

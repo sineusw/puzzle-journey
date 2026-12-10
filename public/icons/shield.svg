@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset="1" stop-color="#d98a1e"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fe8ff"/>
+      <stop offset="1" stop-color="#1d7fc4"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe066"/>
+      <stop offset="1" stop-color="#ff6a2c"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 8 L110 24 V60 C110 90 90 110 64 120 C38 110 18 90 18 60 V24 Z" fill="url(#rim)"/>
+  <path d="M64 18 L100 31 V60 C100 84 84 100 64 109 C44 100 28 84 28 60 V31 Z" fill="url(#face)"/>
+  <path d="M64 18 L100 31 V44 C86 40 74 34 64 26 C54 34 42 40 28 44 V31 Z" fill="#ffffff" opacity="0.25"/>
+  <path d="M64 40 C70 52 82 58 78 74 C76 84 70 90 64 92 C58 90 52 84 50 74 C48 64 56 60 58 52 C60 58 62 60 64 60 C66 54 66 47 64 40 Z" fill="url(#flame)"/>
+  <path d="M64 66 C67 72 72 75 70 82 C69 86 66 88 64 88 C62 88 59 86 58 82 C57 77 61 74 64 66 Z" fill="#fff4c2"/>
+</svg>

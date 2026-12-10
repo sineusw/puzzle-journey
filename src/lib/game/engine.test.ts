@@ -725,3 +725,41 @@ describe("special clears and line goals", () => {
     assert.equal(r.match.lines, 0);
   });
 });
+
+describe("campaign tension dealer", () => {
+  const playOut = (tension: number, seed: number) => {
+    let m = newLevelMatch("classic", 35, { type: "lines", value: 999 }, 0, { stars: false, specials: [], stones: false, visitors: [] }, undefined, { tension, seed });
+    let deals = 0;
+    for (let step = 0; step < 120 && !m.over; step++) {
+      const i = m.tray.findIndex((p) => p && canPlaceAnywhere(m.board, p.cells));
+      if (i < 0) break;
+      const p = m.tray[i]!;
+      let placed = false;
+      for (let r = 0; r < SIZE && !placed; r++) for (let c = 0; c < SIZE && !placed; c++) {
+        if (!canPlace(m.board, p.cells, r, c)) continue;
+        const before = m.tray.filter(Boolean).length;
+        const res = placePiece(m, i, r, c);
+        assert.ok(res.ok);
+        m = res.match;
+        placed = true;
+        if (before === 1) {
+          deals++;
+          const fresh = m.tray.filter((x): x is Piece => x !== null);
+          assert.ok(setIsPlayable(m.board, fresh, 200000), `dealt an unplayable set (tension ${tension}, seed ${seed})`);
+        }
+      }
+    }
+    return deals;
+  };
+
+  it("never deals a set that can't all be placed, at any tension", () => {
+    for (const t of [0, 0.5, 1]) for (const seed of [1, 2, 3]) assert.ok(playOut(t, seed) > 0);
+  });
+
+  it("same level, same deals: a retry starts from the identical tray", () => {
+    const a = newLevelMatch("classic", 12, { type: "score", value: 500 }, 0, { stars: false, specials: [], stones: false, visitors: [] }, undefined, { tension: 0.5 });
+    const b = newLevelMatch("classic", 12, { type: "score", value: 500 }, 0, { stars: false, specials: [], stones: false, visitors: [] }, undefined, { tension: 0.5 });
+    assert.deepEqual(a.tray.map((p) => p?.shape), b.tray.map((p) => p?.shape));
+    assert.equal(a.seed, b.seed);
+  });
+});

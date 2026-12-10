@@ -612,6 +612,18 @@ export function SpinSheet() {
 
 /* -------------------------------------------------------------- continue */
 
+/** Near-miss line: honest about how close they got, with the goal's own unit. */
+function oomLine(goal: { type: string; value: number } | null, progress: number, left: number): string {
+  if (!goal || left <= 0) return "No room left for these blocks.";
+  const unit =
+    goal.type === "lines" ? (left === 1 ? "line" : "lines")
+    : goal.type === "gems" ? (left === 1 ? "gem" : "gems")
+    : goal.type === "combo" ? (left === 1 ? "combo step" : "combo steps")
+    : "points";
+  const pct = progress / goal.value;
+  return pct >= 0.8 ? `So close! Just ${formatInt(left)} ${unit} short!` : pct >= 0.5 ? `Over halfway! ${formatInt(left)} ${unit} to go.` : `${formatInt(left)} ${unit} to go. You can do this!`;
+}
+
 /** First thing a player sees when no block fits: watch an ad, pay Jungle Coins, or start over. */
 export function OutOfMovesPrompt({ onResults }: { onResults: () => void }) {
   const coins = useGame((s) => s.profile.coins);
@@ -624,8 +636,10 @@ export function OutOfMovesPrompt({ onResults }: { onResults: () => void }) {
   const continueWith = useGame((s) => s.continueWith);
   const newGame = useGame((s) => s.newGame);
   const cost = coinContinueCost(coinUses);
-  const streak = useGame((s) => (s.match.mode === "adventure" || s.match.mode === "classic" ? s.profile.levelStreak : 0));
+  // At "out of moves" the streak has already been settled: show the one at stake (continuing brings it back).
+  const streak = useGame((s) => (s.match.mode === "adventure" || s.match.mode === "classic" ? s.lastResult?.streak?.lost || s.profile.levelStreak : 0));
   const left = goal ? Math.max(0, goal.value - progress) : 0;
+  const shielded = useGame((s) => Boolean(s.match.shielded));
   useEffect(() => {
     audioFx.feelRoundOver();
     audioFx.vibrate([30, 60, 30]);
@@ -640,13 +654,13 @@ export function OutOfMovesPrompt({ onResults }: { onResults: () => void }) {
       <span className="pj-oom-leaf is-br" aria-hidden="true">🌴</span>
       <div className="pj-oom-emoji" aria-hidden="true">🙈</div>
       <h2 className="pj-oom-title font-display">Out of moves!</h2>
-      <p className="pj-oom-sub">{goal && left > 0 ? `So close. Only ${formatInt(left)} to go!` : "No room left for these blocks."}</p>
+      <p className="pj-oom-sub">{oomLine(goal, progress, left)}</p>
       {goal ? (
         <div className="pj-result-progress" aria-hidden="true">
           <span style={{ width: `${Math.round(Math.min(1, progress / goal.value) * 100)}%` }} />
         </div>
       ) : null}
-      {streak >= 2 ? <div className="pj-oom-streak">🔥 Your {streak}-win streak ends if you stop now!</div> : null}
+      {streak >= 2 ? <div className="pj-oom-streak">{shielded ? `🛡️ Your shield keeps the 🔥${streak} streak either way` : `🔥 Your ${streak}-win streak ends if you stop now!`}</div> : null}
       <div className="pj-oom-actions">
         <button type="button" className="pj-oom-btn is-video" disabled={used || busy} onClick={() => void continueWith("video")}>
           <Play className="size-6" fill="currentColor" />
@@ -697,11 +711,12 @@ export function ContinueOptions() {
   const busy = useGame((s) => s.videoBusy);
   const continueWith = useGame((s) => s.continueWith);
   const buyMoney = useGame((s) => s.buyMoney);
-  const streak = useGame((s) => (s.match.mode === "adventure" || s.match.mode === "classic" ? s.profile.levelStreak : 0));
+  // At "out of moves" the streak has already been settled: show the one at stake (continuing brings it back).
+  const streak = useGame((s) => (s.match.mode === "adventure" || s.match.mode === "classic" ? s.lastResult?.streak?.lost || s.profile.levelStreak : 0));
   return (
     <div className="pj-continue">
       <div className="pj-continue-title">Keep going?</div>
-      {streak >= 2 ? <div className="pj-streak-warn">🔥 Continue to keep your {streak}-win streak and its free boosters!</div> : null}
+      {streak >= 2 ? <div className="pj-streak-warn">🔥 Continue to keep your {streak}-win streak!</div> : null}
       <button type="button" className="pj-cont-btn is-video" disabled={used || busy} onClick={() => void continueWith("video")}>
         <span className="pj-cont-ico">
           <Play className="size-5" fill="currentColor" />
@@ -806,5 +821,31 @@ export function HouseAd() {
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Pre-level choice: spend a Streak Shield so losing this level keeps the win streak. */
+export function StreakShieldToggle() {
+  const streak = useGame((s) => s.profile.levelStreak);
+  const shields = useGame((s) => s.profile.streakShields);
+  const armed = useGame((s) => s.shieldArmed);
+  const toggle = useGame((s) => s.toggleShield);
+  if (streak < 2) return null;
+  return (
+    <button
+      type="button"
+      className={`pj-shield-toggle${armed ? " is-on" : ""}`}
+      disabled={shields <= 0 && !armed}
+      aria-pressed={armed}
+      onClick={toggle}
+      data-testid="shield-toggle"
+    >
+      <span aria-hidden="true">🛡️</span>
+      <span className="flex-1 text-left">
+        <b>{armed ? `Shield on: your 🔥${streak} streak is safe` : `Protect your 🔥${streak} streak`}</b>
+        <small>{shields > 0 ? `Lose this level and keep the streak · ${shields} shield${shields === 1 ? "" : "s"}` : "Earn shields at 5 and 10 wins in a row"}</small>
+      </span>
+      <span className="pj-shield-check" aria-hidden="true">{armed ? "✓" : ""}</span>
+    </button>
   );
 }

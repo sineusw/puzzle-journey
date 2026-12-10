@@ -2,7 +2,7 @@ import { emptyChallenges, normalizeChallenges, type ChallengeState } from "./cha
 import { emptyLive, normalizeLive, type Live } from "./liveops.ts";
 import { newLevelMatch, sanitizeMatch, type Match } from "./engine.ts";
 import { emptyCard, type PlayerCard } from "./stats.ts";
-import { ADVENTURE, adventureFeatures, type PowerId, type QuestId, type SkinId, type UnlockId } from "./content.ts";
+import { ADVENTURE, adventureFeatures, levelTension, type PowerId, type QuestId, type SkinId, type UnlockId } from "./content.ts";
 
 export const SAVE_VERSION = 3;
 export const SAVE_KEY = "puzzle-journey-v1";
@@ -21,7 +21,7 @@ export type Profile = {
   bestCombo: number;
   games: number;
   powerups: PowerCounts;
-  settings: { sfx: boolean; music: boolean; shake: boolean; voice: boolean };
+  settings: { sfx: boolean; music: boolean; shake: boolean; voice: boolean; streakNudges?: boolean };
   daily: { lastClaim: number; streak: number; nextAt: number };
   quests: QuestProgress;
   questDay: string;
@@ -45,6 +45,10 @@ export type Profile = {
   card: PlayerCard;
   /** Levels won in a row (Classic/Adventure); a loss resets it. */
   levelStreak: number;
+  /** Longest win streak ever. */
+  bestStreak: number;
+  /** Streak Shields owned: spend one before a level to keep the streak if it's lost. */
+  streakShields: number;
   skin: SkinId;
   /** Shop, skins, calendar, events, weekly quests, passes. */
   live: Live;
@@ -94,6 +98,8 @@ export function defaultProfile(): Profile {
     challenges: emptyChallenges(),
     card: emptyCard(),
     levelStreak: 0,
+    bestStreak: 0,
+    streakShields: 1,
     chest: 0,
     lastActive: 0,
     puzzleDay: 0,
@@ -141,6 +147,8 @@ function migrate(raw: Profile): Profile {
     challenges: normalizeChallenges(raw.challenges),
     card: raw.card?.best ? fixCard({ ...emptyCard(), ...raw.card, best: { ...emptyCard().best, ...raw.card.best } }) : emptyCard(),
     levelStreak: raw.levelStreak ?? 0,
+    bestStreak: raw.bestStreak ?? raw.levelStreak ?? 0,
+    streakShields: raw.streakShields ?? 1,
     chest: raw.chest ?? 0,
     lastActive: raw.lastActive ?? 0,
     puzzleDay: raw.puzzleDay ?? 0,
@@ -165,7 +173,7 @@ function migrate(raw: Profile): Profile {
 }
 
 /** Counters that must be whole, non-negative numbers. */
-const COUNTERS = ["coins", "gems", "xp", "highScore", "bestCombo", "games", "sandboxBest", "levelStreak", "chest", "lastActive", "puzzleDay", "puzzleStreak", "puzzleMoves"] as const;
+const COUNTERS = ["coins", "gems", "xp", "highScore", "bestCombo", "games", "sandboxBest", "levelStreak", "bestStreak", "streakShields", "chest", "lastActive", "puzzleDay", "puzzleStreak", "puzzleMoves"] as const;
 
 /** Read a save blob; null if it is missing or not a usable save. */
 export function parseSave(blob: string | null): Profile | null {
@@ -213,7 +221,7 @@ export function saveProfile(profile: Profile): void {
 /** The run a brand-new player starts with: Adventure level 1, plain blocks. */
 export function firstMatch(): Match {
   const lvl = ADVENTURE[0]!;
-  return newLevelMatch("adventure", lvl.id, lvl.goal, lvl.stones, adventureFeatures(lvl.id));
+  return newLevelMatch("adventure", lvl.id, lvl.goal, lvl.stones, adventureFeatures(lvl.id), lvl.layout, { tension: levelTension("adventure", lvl.id) });
 }
 
 export function ensureMatch(profile: Profile): Profile {
