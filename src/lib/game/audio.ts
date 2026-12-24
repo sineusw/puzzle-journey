@@ -7,6 +7,23 @@ let unlocked = false;
 /** Background music sits well under the sound effects and announcer. */
 const MUSIC_VOL = 0.12;
 let wantMusic = true;
+let wantSfx = true;
+/** True when the player has turned off both music and sound effects. */
+const allOff = () => !wantMusic && !wantSfx;
+
+/**
+ * iPhone audio session. "playback" plays through the silent switch but stops
+ * Spotify / Apple Music. When our music is off we switch to "ambient", which
+ * mixes with whatever the player has playing.
+ */
+function applySession(): void {
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = wantMusic ? "playback" : "ambient";
+  } catch {
+    /* older iOS */
+  }
+}
 
 /**
  * Audio graph: sfx → master → limiter → speakers, plus a soft reverb "room"
@@ -15,6 +32,8 @@ let wantMusic = true;
 function ensure(): Bus | null {
   if (typeof window === "undefined") return null;
   if (bus) return bus;
+  // Muted: don't even start an audio engine (keeps the phone's own music playing).
+  if (allOff()) return null;
   const AudioCtx = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   const ctx = new AudioCtx({ latencyHint: "interactive" });
@@ -27,12 +46,12 @@ function ensure(): Bus | null {
   limiter.ratio.value = 6;
   limiter.attack.value = 0.003;
   limiter.release.value = 0.18;
-  sfx.gain.value = 0.78;
-  music.gain.value = MUSIC_VOL;
+  sfx.gain.value = wantSfx ? 0.78 : 0;
+  music.gain.value = wantMusic ? MUSIC_VOL : 0;
   master.gain.value = 0.9;
   // Reverb: a generated 1.4 s stereo tail.
   const room = ctx.createGain();
-  room.gain.value = 0.28;
+  room.gain.value = wantSfx ? 0.28 : 0;
   const verb = ctx.createConvolver();
   const len = Math.floor(ctx.sampleRate * 1.4);
   const ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -68,7 +87,7 @@ function noiseBuffer(ctx: AudioContext, dur: number): AudioBuffer {
 
 function noise(dur: number, gain: number, dest: GainNode, when = 0, hp = 400): void {
   const b = bus;
-  if (!b || !unlocked) return;
+  if (!b || !unlocked || (dest !== b.music && !wantSfx)) return;
   const buf = noiseBuffer(b.ctx, dur);
   const src = b.ctx.createBufferSource();
   const g = b.ctx.createGain();
@@ -92,6 +111,10 @@ function noise(dur: number, gain: number, dest: GainNode, when = 0, hp = 400): v
 }
 
 export function unlockAudio(): void {
+  if (allOff()) {
+    unlocked = true;
+    return;
+  }
   const b = ensure();
   if (!b) return;
   // iOS can leave the context "suspended" or "interrupted" (after a call, Siri,
@@ -104,7 +127,7 @@ export function unlockAudio(): void {
     // Every tap re-wakes audio, so sound never stays off after an interruption.
     const wake = () => {
       const bb = bus;
-      if (!bb) return;
+      if (!bb || allOff()) return;
       if (bb.ctx.state !== "running") recoverAudio();
       else if (wantMusic && unlocked && !musicSrc) startMusic();
     };
@@ -123,6 +146,7 @@ let gestureBound = false;
  */
 let recovering = false;
 export function recoverAudio(): void {
+  if (allOff()) return;
   if (!bus || recovering) {
     unlockAudio();
     return;
@@ -165,12 +189,7 @@ let booted = false;
 export function bootAudio(): void {
   if (typeof window === "undefined" || booted) return;
   booted = true;
-  try {
-    const nav = navigator as Navigator & { audioSession?: { type: string } };
-    if (nav.audioSession) nav.audioSession.type = "playback";
-  } catch {
-    /* older iOS */
-  }
+  applySession();
   unlockAudio();
   const kick = () => unlockAudio();
   for (const ev of ["touchend", "keydown", "click"]) window.addEventListener(ev, kick, { passive: true });
@@ -192,13 +211,33 @@ export function bootAudio(): void {
 }
 
 export function setMuted(sfxOn: boolean, musicOn: boolean): void {
-  const b = ensure();
-  if (!b) return;
   wantMusic = musicOn;
-  b.sfx.gain.setTargetAtTime(sfxOn ? 0.78 : 0, b.ctx.currentTime, 0.04);
-  b.music.gain.setTargetAtTime(musicOn ? MUSIC_VOL : 0, b.ctx.currentTime, 0.08);
+  wantSfx = sfxOn;
+  if (typeof window === "undefined") return;
+  applySession();
+  const b = bus;
+  if (!musicOn) stopMusic();
+  if (!b) {
+    if (!allOff() && unlocked) unlockAudio();
+    return;
+  }
+  const t = b.ctx.currentTime;
+  for (const [node, v] of [
+    [b.sfx, sfxOn ? 0.78 : 0],
+    [b.room, sfxOn ? 0.28 : 0],
+    [b.music, musicOn ? MUSIC_VOL : 0],
+  ] as const) {
+    node.gain.cancelScheduledValues(t);
+    node.gain.setValueAtTime(v, t);
+  }
+  // Everything off: put the audio engine to sleep so the phone's own music
+  // (Spotify etc.) plays freely and nothing from the game can be heard.
+  if (allOff()) {
+    if (b.ctx.state === "running") void b.ctx.suspend();
+    return;
+  }
+  if (b.ctx.state !== "running" && unlocked) void b.ctx.resume();
   if (musicOn) startMusic();
-  else stopMusic();
 }
 
 function tone(
@@ -211,7 +250,7 @@ function tone(
   slide?: number,
 ): void {
   const b = bus;
-  if (!b || !unlocked) return;
+  if (!b || !unlocked || (dest !== b.music && !wantSfx)) return;
   const t0 = b.ctx.currentTime + when;
   const osc = b.ctx.createOscillator();
   const g = b.ctx.createGain();
@@ -474,6 +513,7 @@ export function sfxVisitorAct(id: "milo" | "luna" | "kai" | "nia" | "pip"): void
 export function bindAudioLifecycle(): () => void {
   const onVis = () => {
     if (document.visibilityState === "visible") {
+      if (allOff()) return;
       const b = ensure();
       if (b && b.ctx.state !== "running") void b.ctx.resume();
       if (wantMusic && unlocked && !musicSrc) startMusic();
@@ -505,7 +545,7 @@ function note(i: number): number {
 /** Marimba-like mallet: warm fundamental, bright 4th harmonic, soft knock. */
 function mallet(freq: number, when: number, gain = 0.16, dur = 0.5): void {
   const b = bus;
-  if (!b || !unlocked) return;
+  if (!b || !unlocked || !wantSfx) return;
   const t0 = b.ctx.currentTime + when;
   const out = b.ctx.createGain();
   out.gain.value = 1;
@@ -542,7 +582,7 @@ function mallet(freq: number, when: number, gain = 0.16, dur = 0.5): void {
 /** FM bell: a sparkly ring for rewards. */
 function bell(freq: number, when: number, gain = 0.09, dur = 1.1): void {
   const b = bus;
-  if (!b || !unlocked) return;
+  if (!b || !unlocked || !wantSfx) return;
   const t0 = b.ctx.currentTime + when;
   const car = b.ctx.createOscillator();
   const mod = b.ctx.createOscillator();
@@ -579,7 +619,7 @@ function bell(freq: number, when: number, gain = 0.09, dur = 1.1): void {
 /** Wooden "thock": the tactile sound of a block landing. */
 function thock(pitch: number, when: number, gain = 0.22): void {
   const b = bus;
-  if (!b || !unlocked) return;
+  if (!b || !unlocked || !wantSfx) return;
   const t0 = b.ctx.currentTime + when;
   const src = b.ctx.createBufferSource();
   src.buffer = noiseBuffer(b.ctx, 0.05);
@@ -809,7 +849,7 @@ const NOTE = (semis: number) => 392 * Math.pow(2, semis / 12); // G4 = 0
 /** Bongo / drum hit: a pitched thump plus a short noise slap. */
 function drum(pitch: number, when: number, gain = 0.2): void {
   const b = bus;
-  if (!b || !unlocked) return;
+  if (!b || !unlocked || !wantSfx) return;
   tone(pitch * 1.8, 0.16, "sine", gain, b.sfx, when, pitch);
   noise(0.05, gain * 0.35, b.sfx, when, 2200);
 }
@@ -822,7 +862,7 @@ function duckMusic(ms: number): void {
   if (duckTimer !== null) window.clearTimeout(duckTimer);
   duckTimer = window.setTimeout(() => {
     duckTimer = null;
-    if (bus) bus.music.gain.setTargetAtTime(wantMusic ? 0.3 : 0, bus.ctx.currentTime, 0.3);
+    if (bus) bus.music.gain.setTargetAtTime(wantMusic ? MUSIC_VOL : 0, bus.ctx.currentTime, 0.3);
   }, ms);
 }
 
@@ -831,8 +871,9 @@ function duckMusic(ms: number): void {
  * over the ducked background music, so you hear who's arriving.
  */
 export function visitorTheme(id: "milo" | "luna" | "kai" | "nia" | "pip"): void {
+  if (!wantSfx || !unlocked) return;
   const b = ensure();
-  if (!b || !unlocked) return;
+  if (!b) return;
   duckMusic(3200);
   if (id === "milo") {
     // Monkey: bongos and a bouncy marimba run, then an "ooh-ooh" slide.
@@ -899,10 +940,11 @@ export function preloadClips(urls: string[]): void {
 }
 /** Play a recorded announcer line on the effects bus, ducking the music under it. */
 export function playClip(url: string, gain = 1): void {
+  if (!wantSfx || !unlocked) return;
   const b = ensure();
-  if (!b || !unlocked) return;
+  if (!b) return;
   void loadClip(url).then((buf) => {
-    if (!buf) return;
+    if (!buf || !wantSfx) return;
     const src = b.ctx.createBufferSource();
     const g = b.ctx.createGain();
     g.gain.value = gain;

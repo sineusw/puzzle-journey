@@ -1509,8 +1509,8 @@ export const useGame = create<GameStore>((set, get) => ({
   toggleSetting: (key) => {
     const { profile } = get();
     const settings = { ...profile.settings, [key]: !profile.settings[key] };
-    audio.unlockAudio();
     audio.setMuted(settings.sfx, settings.music);
+    audio.unlockAudio();
     setVoiceEnabled(settings.voice !== false && settings.sfx);
     set({ profile: { ...profile, settings } });
     persistSoon(get);
