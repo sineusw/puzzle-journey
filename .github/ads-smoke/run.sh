@@ -12,7 +12,7 @@ echo "$(date +%T) built"
 set +e
 # Stop a stuck test after 10 minutes so its log is still readable.
 perl -e 'alarm 600; exec @ARGV' "${XC[@]}" test-without-building -resultBundlePath "$RUNNER_TEMP/smoke.xcresult" 2>&1 \
-  | tee "$RUNNER_TEMP/smoke.log" | grep --line-buffered -E "ADS_SMOKE|error:|Test Case|t = |TEST " | cut -c1-240 | show
+  | tee "$RUNNER_TEMP/smoke.log" | grep --line-buffered -E "ADS_SMOKE|error:|Test Case|t = |TEST " | cut -c1-900 | show
 RC=${PIPESTATUS[0]}
 set -e
 mkdir -p "$RUNNER_TEMP/shots"

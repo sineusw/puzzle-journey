@@ -32,19 +32,24 @@ final class AdsSmoke: XCTestCase {
         var last = ""
         let start = Date()
         var n = 0
-        while Date().timeIntervalSince(start) < 150 {
-            Thread.sleep(forTimeInterval: 4)
+        var t: Int { Int(Date().timeIntervalSince(start)) }
+        while t < 240 {
+            Thread.sleep(forTimeInterval: 3)
             clearAlerts()
             let s = status()
-            if !s.isEmpty { last = s; print("ADS_SMOKE \(s)") }
-            if n % 3 == 0 { shot(String(format: "%03d", Int(Date().timeIntervalSince(start)))) }
+            if !s.isEmpty { last = s }
+            let buttons = app.buttons.allElementsBoundByIndex.prefix(14).map { "\($0.label)@\(Int($0.frame.midX)),\(Int($0.frame.midY))" }
+            let texts = app.staticTexts.allElementsBoundByIndex.prefix(8).map { $0.label.prefix(40) }
+            print("ADS_SMOKE t=\(t) \(s) || alerts=\(springboard.alerts.count) buttons=\(buttons) texts=\(texts)")
             n += 1
             if s.contains("RESULT") { break }
             // Give the reward time to be earned, then close the ad the way a player would.
-            if Date().timeIntervalSince(start) > 65 && !s.contains("RESULT") {
-                let close = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'close' OR label CONTAINS[c] 'dismiss'")).allElementsBoundByIndex.first { $0.isHittable }
+            if t > 60 {
+                let close = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'close' OR label CONTAINS[c] 'dismiss' OR label CONTAINS[c] 'skip'")).allElementsBoundByIndex.first { $0.isHittable }
                 if let close = close { close.tap() } else {
-                    app.coordinate(withNormalizedOffset: CGVector(dx: n % 2 == 0 ? 0.92 : 0.08, dy: 0.08)).tap()
+                    let spots: [(Double, Double)] = [(0.92, 0.08), (0.08, 0.08), (0.92, 0.05), (0.08, 0.05), (0.94, 0.11)]
+                    let p = spots[n % spots.count]
+                    app.coordinate(withNormalizedOffset: CGVector(dx: p.0, dy: p.1)).tap()
                 }
             }
         }
