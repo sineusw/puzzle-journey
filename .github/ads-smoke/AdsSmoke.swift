@@ -26,7 +26,7 @@ final class AdsSmoke: XCTestCase {
         app.launch()
         let start = Date()
         var t: Int { Int(Date().timeIntervalSince(start)) }
-        var last = "", n = 0
+        var last = "", n = 0, presses = 0
         while t < 260 {
             Thread.sleep(forTimeInterval: 3)
             n += 1
@@ -45,7 +45,12 @@ final class AdsSmoke: XCTestCase {
             // Give the reward time to be earned, then close the ad the way a player would.
             if t > 60 {
                 let words = ["close", "dismiss", "skip"]
-                if let c = seen.first(where: { e in words.contains { e.label.lowercased().contains($0) } && e.frame.width < 200 }) {
+                // An ad can carry more than one of these; try each in turn, the plain "Close" first.
+                let found = seen.filter { e in words.contains { e.label.lowercased().contains($0) } && e.frame.width < 200 }
+                    .sorted { $0.label.count < $1.label.count }
+                if !found.isEmpty {
+                    let c = found[presses % found.count]
+                    presses += 1
                     print("ADS_SMOKE t=\(t) pressed \(c.label)")
                     tap(app, c.frame.midX, c.frame.midY)
                 } else {
