@@ -5,6 +5,7 @@ iPhone-only code paths switch on when `Capacitor.isNativePlatform()` is true (`s
 
 - Purchases go through Apple In-App Purchase (@capgo/native-purchases) instead of Stripe; **Restore purchases** is in Settings.
 - Server calls (leaderboard) go to https://puzzle-journey-ruby.vercel.app (CapacitorHttp, so no CORS).
+- Rewarded videos come from Google AdMob (`src/lib/game/native-ads.ts`). Builds use Google's test ads unless the release workflow is run with `ad_mode: production`; use test builds for TestFlight so nobody taps a real ad.
 - No web ads, no Vercel analytics, no preview badge in the app.
 
 Bundle ID: `com.pettygamesstudios.blockjourney` · Team `FHGP486J8U` · portrait only · version 1.0.

@@ -2,6 +2,12 @@ name: iOS App Store Release (Block Journey)
 
 on:
   workflow_dispatch:
+    inputs:
+      ad_mode:
+        description: "test = Google's test ads (TestFlight). production = real ads (App Store release only)"
+        type: choice
+        options: [test, production]
+        default: test
 
 concurrency:
   group: ios-release-bj
@@ -13,6 +19,8 @@ jobs:
     env:
       BUNDLE_ID: com.pettygamesstudios.blockjourney
       TEAM_ID: FHGP486J8U
+      APP_VERSION: "1.3"
+      VITE_ADMOB_MODE: ${{ inputs.ad_mode || 'test' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -147,7 +155,7 @@ jobs:
       - name: Version, build number, signing
         run: |
           P=mobile/ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.2" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.2" $P
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $APP_VERSION" $P
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}" $P
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" $P
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $P 2>/dev/null || true

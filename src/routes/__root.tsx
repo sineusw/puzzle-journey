@@ -3,6 +3,8 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { useEffect } from "react";
 import { isNative, patchFetchForNative } from "@/lib/game/native";
+import { showRewardedVideo } from "@/lib/game/ads";
+import { AD_MODE, warmNativeAds } from "@/lib/game/native-ads";
 import { inject } from "@vercel/analytics";
 import appCss from "../styles.css?url";
 
@@ -10,8 +12,14 @@ import appCss from "../styles.css?url";
 function H5Ads() {
   useEffect(() => {
     patchFetchForNative();
-    // Web ads and analytics are for the website only; the iPhone app has neither in v1.
-    if (isNative()) return;
+    // Web ads and analytics are for the website only; the iPhone app uses AdMob rewarded videos.
+    if (isNative()) {
+      document.documentElement.dataset.ads = AD_MODE;
+      // Only in the simulator's ad test (.github/workflows/ads-smoke.yml); left out of every other build.
+      if (import.meta.env.VITE_ADS_SMOKE === "1") Object.assign(window, { __bjShowRewarded: showRewardedVideo });
+      const t = window.setTimeout(warmNativeAds, 4000);
+      return () => window.clearTimeout(t);
+    }
     inject({ mode: import.meta.env.PROD ? "production" : "development" });
     const client = import.meta.env.VITE_ADSENSE_CLIENT as string | undefined;
     if (!client || document.getElementById("h5ads")) return;

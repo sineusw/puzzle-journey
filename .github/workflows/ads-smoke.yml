@@ -1,0 +1,53 @@
+name: Ad test (simulator)
+
+# Plays one of Google's TEST ads inside the real iPhone app on a simulator. Uploads nothing to Apple.
+on:
+  push:
+    branches: ['ads/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ads-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run test:game
+      - run: npm run typecheck
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      VITE_ADMOB_MODE: test
+      VITE_ADS_SMOKE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the game into the app
+        run: |
+          npm ci
+          bash mobile/scripts/build-www.sh
+          python3 .github/ads-smoke/inject.py mobile/www/index.html .github/ads-smoke/play.js
+          cd mobile && npm ci && npx cap sync ios
+      - name: Play a test ad
+        run: |
+          gem install xcodeproj --no-document
+          ruby .github/ads-smoke/target.rb mobile/ios/App/App.xcodeproj com.pettygamesstudios.blockjourney
+          .github/ads-smoke/run.sh -project mobile/ios/App/App.xcodeproj
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ad-test
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/smoke.log

@@ -1,10 +1,11 @@
 /**
- * Rewarded videos. Uses a real ad network when one is on the page (Google's
- * H5 Games Ads `adBreak`, or a native bridge in the app-store build);
- * otherwise plays a 15-second house video promoting our other games, so the
- * reward flow works everywhere.
+ * Rewarded videos. Uses a real ad network when there is one (AdMob in the
+ * iPhone app, Google's H5 Games Ads `adBreak` on the website); otherwise plays
+ * a 15-second house video promoting our other games, so the reward flow works
+ * everywhere.
  */
 import { create } from "zustand";
+import { hasNativeAds, showNativeRewarded } from "./native-ads.ts";
 
 export type VideoReason = "continue" | "coins" | "double";
 
@@ -32,11 +33,12 @@ type AdBreak = (o: {
   adBreakDone: (info: { breakStatus: string }) => void;
 }) => void;
 
-type NativeAds = { showRewarded: (reason: string) => Promise<boolean> };
-
 export function showRewardedVideo(reason: VideoReason): Promise<boolean> {
-  const w = window as Window & { adBreak?: AdBreak; BlockJourneyAds?: NativeAds };
-  if (w.BlockJourneyAds) return w.BlockJourneyAds.showRewarded(reason).catch(() => false);
+  const w = window as Window & { adBreak?: AdBreak };
+  if (hasNativeAds()) {
+    // No video available right now: fall back to the house video, so the button always works.
+    return showNativeRewarded().then((r) => (r === "unavailable" ? houseAd(reason) : r === "earned"));
+  }
   if (w.adBreak) {
     return new Promise((resolve) => {
       let done = false;

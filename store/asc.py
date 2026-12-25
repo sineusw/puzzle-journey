@@ -56,7 +56,7 @@ def metadata():
     for k in ar['attributes']:
         if k in('kidsAgeBand','ageRatingOverride','ageRatingOverrideV2','koreaAgeRatingOverride','koreaAgeRatingOverrideV2','developerAgeRatingInfoUrl','seventeenPlus','gracRatingClassificationNumber'):continue
         if 'Override' in k or 'Number' in k or 'Url' in k:continue
-        new[k]=False if k=='advertising' else False if k in BOOLS else 'NONE'
+        new[k]=True if k=='advertising' else False if k in BOOLS else 'NONE'
     for attempt in range(6):
         r=requests.patch(B+f"/v1/ageRatingDeclarations/{ar['id']}",headers={'Authorization':'Bearer '+tok(),'Content-Type':'application/json'},json={'data':{'type':'ageRatingDeclarations','id':ar['id'],'attributes':new}})
         if r.status_code<300:print('age ok',new);break
