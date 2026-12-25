@@ -5,55 +5,59 @@ import XCTest
 final class AdsSmoke: XCTestCase {
     let app = XCUIApplication()
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    struct Seen { let label: String; let frame: CGRect; let type: XCUIElement.ElementType }
 
-    func shot(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        a.name = name
-        a.lifetime = .keepAlways
-        add(a)
-    }
-
-    func status() -> String {
-        let q = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'SMOKE'"))
-        return q.count > 0 ? q.firstMatch.label : ""
-    }
-
-    func clearAlerts() {
-        for label in ["Ask App Not to Track", "Don’t Allow", "Don't Allow", "Not Now", "Cancel"] {
-            for owner in [springboard, app] {
-                let b = owner.buttons[label]
-                if b.exists && b.isHittable { b.tap(); return }
-            }
+    /// One snapshot per look: asking for elements one by one fails while the screen is changing.
+    func look(_ a: XCUIApplication) -> [Seen] {
+        guard let root = try? a.snapshot() else { return [] }
+        var out: [Seen] = [], queue: [XCUIElementSnapshot] = [root]
+        while let e = queue.popLast() {
+            if !e.label.isEmpty && !e.frame.isEmpty { out.append(Seen(label: e.label, frame: e.frame, type: e.elementType)) }
+            queue.append(contentsOf: e.children)
         }
+        return out
+    }
+
+    func tap(_ a: XCUIApplication, _ x: CGFloat, _ y: CGFloat) {
+        a.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
     }
 
     func testAd() {
         app.launch()
-        var last = ""
         let start = Date()
-        var n = 0
         var t: Int { Int(Date().timeIntervalSince(start)) }
-        while t < 240 {
+        var last = "", n = 0
+        while t < 260 {
             Thread.sleep(forTimeInterval: 3)
-            clearAlerts()
-            let s = status()
-            if !s.isEmpty { last = s }
-            let buttons = app.buttons.allElementsBoundByIndex.prefix(14).map { "\($0.label)@\(Int($0.frame.midX)),\(Int($0.frame.midY))" }
-            let texts = app.staticTexts.allElementsBoundByIndex.prefix(8).map { $0.label.prefix(40) }
-            print("ADS_SMOKE t=\(t) \(s) || alerts=\(springboard.alerts.count) buttons=\(buttons) texts=\(texts)")
             n += 1
+            let refuse = ["Ask App Not to Track", "Don’t Allow", "Don't Allow", "Not Now", "Cancel"]
+            if let b = look(springboard).first(where: { $0.type == .button && refuse.contains($0.label) }) {
+                print("ADS_SMOKE t=\(t) system prompt, pressed \(b.label)")
+                tap(springboard, b.frame.midX, b.frame.midY)
+                continue
+            }
+            let seen = look(app)
+            let s = seen.first { $0.label.hasPrefix("SMOKE") }?.label ?? ""
+            if !s.isEmpty { last = s }
+            let rest = seen.filter { !$0.label.hasPrefix("SMOKE") && $0.type != .application }.prefix(12).map { "\($0.label.prefix(28))@\(Int($0.frame.midX)),\(Int($0.frame.midY))" }
+            print("ADS_SMOKE t=\(t) [\(s)] sees \(rest)")
             if s.contains("RESULT") { break }
             // Give the reward time to be earned, then close the ad the way a player would.
             if t > 60 {
-                let close = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'close' OR label CONTAINS[c] 'dismiss' OR label CONTAINS[c] 'skip'")).allElementsBoundByIndex.first { $0.isHittable }
-                if let close = close { close.tap() } else {
+                let words = ["close", "dismiss", "skip"]
+                if let c = seen.first(where: { e in words.contains { e.label.lowercased().contains($0) } && e.frame.width < 200 }) {
+                    print("ADS_SMOKE t=\(t) pressed \(c.label)")
+                    tap(app, c.frame.midX, c.frame.midY)
+                } else {
                     let spots: [(Double, Double)] = [(0.92, 0.08), (0.08, 0.08), (0.92, 0.05), (0.08, 0.05), (0.94, 0.11)]
                     let p = spots[n % spots.count]
                     app.coordinate(withNormalizedOffset: CGVector(dx: p.0, dy: p.1)).tap()
                 }
             }
         }
-        shot("end")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.lifetime = .keepAlways
+        add(a)
         print("ADS_SMOKE_FINAL \(last)")
         XCTAssertTrue(last.contains("SHOWED"), "No test ad was shown: \(last)")
         XCTAssertTrue(last.contains("RESULT ok"), "The game did not get the right answer back: \(last)")
