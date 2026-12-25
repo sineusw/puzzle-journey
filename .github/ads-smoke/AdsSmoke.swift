@@ -49,10 +49,6 @@ final class AdsSmoke: XCTestCase {
             }
         }
         shot("end")
-        let tree = XCTAttachment(string: app.debugDescription)
-        tree.name = "tree"
-        tree.lifetime = .keepAlways
-        add(tree)
         print("ADS_SMOKE_FINAL \(last)")
         XCTAssertTrue(last.contains("SHOWED"), "No test ad was shown: \(last)")
         XCTAssertTrue(last.contains("RESULT ok"), "The game did not get the right answer back: \(last)")

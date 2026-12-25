@@ -24,7 +24,7 @@ jobs:
       - run: npm run test:game
       - run: npm run typecheck
   simulator:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 40
     env:
       VITE_ADMOB_MODE: test
